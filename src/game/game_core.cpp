@@ -840,15 +840,13 @@ g_entity_apply_gravity(G_Entity *entity, G_Level *level)
         ent_tile = (G_TileToken)((U32)ent_tile & ~(U32)G_TileToken_Exit);
       }
 
-      // @Todo: This is garbage
       U32 dst_idx = ent_idx;
       G_TileToken dst_tile = map->tokens[dst_idx];
       S32 drop_count = 0;
       for (;;) {
         dst_idx += map_width;
         dst_tile = map->tokens[dst_idx];
-        if (!(dst_tile & G_TileToken_Empty) &&
-            !(dst_tile & G_TileToken_Exit)) {
+        if ((dst_tile != G_TileToken_Empty) && (dst_tile != G_TileToken_Exit)) {
           break;
         }
         drop_count += 1;
@@ -1070,9 +1068,9 @@ g_simulate_level(G_Level *level, G_UndoContext *undo, G_Input *input, G_Resource
     U32 landed_on_idx = gravity.landed_on_idx;
     G_TileToken landed_on_token = gravity.landed_on_token;
 
-    B32 landed_on_enemy = landed_on_token & G_TileToken_EnemyAir;
+    B32 landed_on_air_enemy = landed_on_token & G_TileToken_EnemyAir;
     G_Entity *enemy = g_air_enemy_from_tilemap_idx(level, landed_on_idx);
-    if (landed_on_enemy && absf32(enemy->pos.y - boulder->pos.y) <= 1.05f) {
+    if (landed_on_air_enemy && absf32(enemy->pos.y - boulder->pos.y) <= 1.05f) {
       G_Entity *ent = g_air_enemy_from_tilemap_idx(level, landed_on_idx);
       gravity = g_entity_apply_gravity(ent, level);
       if (gravity.landed_on_token & G_TileToken_Lava) {
