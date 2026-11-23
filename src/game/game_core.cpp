@@ -598,6 +598,9 @@ g_entity_move(G_Entity *entity, G_Level *level, S32 dx, S32 dy, G_EntityMoveTran
         else if (dst_tile == G_TileToken_Exit) {
           should_move = 1;
         }
+        else if (dst_tile & G_TileToken_Ladder) {
+          should_move = 0;
+        }
       }
 
       // Need to update these in case we pushed a tile and put the map
@@ -823,8 +826,12 @@ g_entity_apply_gravity(G_Entity *entity, G_Level *level)
 
     B32 dst_in_map = (biased_dst_x >= 0 && biased_dst_x < map_width &&
                       biased_dst_y >= 0 && biased_dst_y < map_height);
-    if (dst_in_map) {
-      S32 ent_idx = (S32)(ent_pos.x + ent_pos.y * map_width + 0.5f);
+
+    S32 ent_idx = (S32)(ent_pos.x + ent_pos.y * map_width + 0.5f);
+    G_TileToken ent_tile = map->tokens[ent_idx];
+    B32 ent_on_ladder = ent_tile & G_TileToken_Ladder;
+
+    if (dst_in_map && !ent_on_ladder) {
       G_TileToken src_tile = G_TileToken_Empty;
       G_TileToken ent_tile = map->tokens[ent_idx];
       if (ent_tile & G_TileToken_Exit) {
