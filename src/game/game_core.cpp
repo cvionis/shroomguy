@@ -527,6 +527,7 @@ g_level_from_tilemap(G_TileMap *map)
 // Entities
 //
 
+// @Todo: small boulder shouldn't be able to be pushed to ladder, but should be able to be pushed to exit.
 function G_EntityMoveResult
 g_entity_move(G_Entity *entity, G_Level *level, S32 dx, S32 dy, G_EntityMoveTransition move_transition)
 {
@@ -584,14 +585,6 @@ g_entity_move(G_Entity *entity, G_Level *level, S32 dx, S32 dy, G_EntityMoveTran
             should_move = 0;
           }
         }
-
-        if (ent_tile & G_TileToken_Exit) {
-          from_exit = 1;
-        }
-        if (dst_tile & G_TileToken_Exit) {
-          to_exit = 1;
-          should_move = 1;
-        }
       }
       else if (ent_tile & G_TileToken_BoulderSmall) {
         if (dst_tile & G_TileToken_EnemyGround) {
@@ -602,46 +595,45 @@ g_entity_move(G_Entity *entity, G_Level *level, S32 dx, S32 dy, G_EntityMoveTran
           G_Entity *ent = g_air_enemy_from_tilemap_idx(level, dst_idx);
           should_move = g_entity_move(ent, level, dx, dy, move_transition).moved;
         }
+        else if (dst_tile == G_TileToken_Exit) {
+          should_move = 1;
+        }
+      }
+
+      // Need to update these in case we pushed a tile and put the map
+      // in a different state than we read initially
+      dst_tile = map->tokens[dst_idx];
+      ent_tile = map->tokens[ent_idx];
+
+      if (ent_tile & G_TileToken_Exit) {
+        from_exit = 1;
+      }
+      if (dst_tile & G_TileToken_Exit) {
+        to_exit = 1;
+        should_move = 1;
       }
 
       B32 exit_attempted = 0;
 
       if (should_move) {
-        g_transition_v2f32_start(&entity->move, ent_pos, dst_pos,
-                                 move_transition.speed, move_transition.curve);
-        if (to_ladder) {
-          if (from_ladder) {
-            map->tokens[ent_idx] = G_TileToken_Ladder;
-          }
-          else {
-            map->tokens[ent_idx] =
-              (G_TileToken)((U32)ent_tile & ~(U32)G_TileToken_Player);
-          }
+        g_transition_v2f32_start(&entity->move,
+          ent_pos, dst_pos,
+          move_transition.speed, move_transition.curve);
 
-          map->tokens[dst_idx] =
-            (G_TileToken)((U32)dst_tile | (U32)G_TileToken_Player);
-        }
-        else {
-          if (from_ladder) {
-            map->tokens[ent_idx] = G_TileToken_Ladder;
-          }
-          else {
-            map->tokens[ent_idx] =
-              (G_TileToken)((U32)ent_tile & ~(U32)G_TileToken_Player);
-          }
-
-          map->tokens[dst_idx] =
-            (G_TileToken)((U32)dst_tile | (U32)G_TileToken_Player);
-        }
+        G_TileToken mover = (ent_tile & G_TileToken_Player) ? G_TileToken_Player : G_TileToken_BoulderSmall;
 
         if (to_exit) {
-          map->tokens[ent_idx] = (G_TileToken)((U32)ent_tile & ~(U32)G_TileToken_Player);
-          map->tokens[dst_idx] = (G_TileToken)((U32)dst_tile | (U32)G_TileToken_Player);
+          map->tokens[ent_idx] = (G_TileToken)((U32)ent_tile & ~(U32)mover);
+          map->tokens[dst_idx] = (G_TileToken)((U32)dst_tile | (U32)mover);
           exit_attempted = 1;
         }
         else if (from_exit) {
           map->tokens[ent_idx] = G_TileToken_Exit;
-          map->tokens[dst_idx] = (G_TileToken)((U32)dst_tile | (U32)G_TileToken_Player);
+          map->tokens[dst_idx] = (G_TileToken)((U32)dst_tile | (U32)mover);
+        }
+        else {
+          map->tokens[dst_idx] = (G_TileToken)((U32)dst_tile | (U32)mover);
+          map->tokens[ent_idx] = (G_TileToken)((U32)ent_tile & ~(U32)mover);
         }
 
         entity->tilemap_idx = dst_idx;
