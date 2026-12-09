@@ -1,5 +1,12 @@
 // TODO
 
+
+** What if instead of selecting which movement behaviors apply to each kind of tile/entity/object piecewise in each relevant function
+   with an if statement, you give entities behavior flag?
+** Entities can probably stored in a single array and can have behaviors assigned to them via flags. So, rather than having a harcoded
+   array for each kind of entity in a level's context, when you load entities into a level you can check the tile kind and decide
+   flags, behavior, movement properties within the loading procedure or use a table that maps tile kinds to their corresponding entity flags/behaviors.
+
 [ ] Level screen layout
 
 [ ] Finishing boulder crushing improvement pass

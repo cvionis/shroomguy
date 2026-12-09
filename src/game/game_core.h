@@ -4,10 +4,13 @@
 // Constants
 //
 
+// @Todo: Doubling these causes editor crash on launch. :#
 #define G_TILEMAP_TOKENS_MAX 512
 #define G_LEVEL_ENEMIES_MAX 32
-#define G_LEVEL_BOULDERS_MAX 16
-#define G_LEVEL_RSRC_TILES_MAX 16
+#define G_LEVEL_BOULDERS_MAX 32
+#define G_LEVEL_RSRC_TILES_MAX 32
+#define G_LEVEL_LADDERS_MAX 32
+
 #define G_AIR_ENEMY_HEALTH_MAX 1
 #define G_GROUND_ENEMY_HEALTH_MAX 2
 #define G_PLAYER_RESOURCE_START 10
@@ -223,6 +226,9 @@ struct G_Level {
 
   U32 rsrc_tiles_count;
   G_Entity rsrc_tiles[G_LEVEL_RSRC_TILES_MAX];
+
+  U32 ladders_count;
+  G_Entity ladders[G_LEVEL_LADDERS_MAX];
 };
 
 struct G_LevelSimResult {
@@ -336,12 +342,15 @@ function void g_undo_pop(G_UndoContext *undo, G_TileMap *map, G_ResourceState *r
 function void g_undo_restart(G_UndoContext *undo, G_TileMap *map, G_ResourceState *rsrc);
 
 // Tilemaps
+// @Todo: the entity X from tilemap be condensed into a single function
 function G_Entity g_player_from_tilemap(G_TileMap *map);
 function U32 g_ground_enemies_from_tilemap(G_Entity *enemies, G_TileMap *map);
 function U32 g_air_enemies_from_tilemap(G_Entity *enemies, G_TileMap *map);
+function U32 g_ladders_from_tilemap(G_Entity *ladders, G_TileMap *map);
 function U32 g_ore_count_from_tilemap(G_TileMap *map);
 function G_LevelBoulderInfo g_boulders_from_tilemap(G_Entity *small_boulders, G_Entity *large_boulders, G_TileMap *map);
 function U32 g_rsrc_tiles_from_tilemap(G_Entity *rsrc_tiles, G_TileMap *map);
+
 function G_Level g_level_from_tilemap(G_TileMap *map);
 
 // Entities
@@ -358,6 +367,7 @@ function G_Entity *g_large_boulder_from_tilemap_idx(G_Level *level, U32 idx);
 function G_Entity *g_ground_enemy_from_tilemap_idx(G_Level *level, U32 idx);
 function G_Entity *g_air_enemy_from_tilemap_idx(G_Level *level, U32 idx);
 function G_Entity *g_rsrc_tile_from_tilemap_idx(G_Level *level, U32 idx);
+function G_Entity *g_ladder_from_tilemap_idx(G_Level *level, U32 idx);
 
 // Rendering
 function void g_render_sprite(R_Context *renderer, G_Sprite *sprite, F32 x, F32 y, F32 scale, U32 flags);

@@ -504,7 +504,36 @@ g_rsrc_tiles_from_tilemap(G_Entity *rsrc_tiles, G_TileMap *map)
   return rsrc_tiles_count;
 }
 
-// @Todo: Is there a good reason we don't set the level's 'map' member in here?
+function U32
+g_ladders_from_tilemap(G_Entity *ladders, G_TileMap *map)
+{
+  G_TileToken *tokens = map->tokens;
+  U32 map_width = map->width;
+  U32 map_height = map->height;
+  U32 token_count = map_width * map_height;
+
+  U32 ladders_count = 0;
+
+  for (U32 token_idx = 0; token_idx < token_count; token_idx += 1) {
+    F32 px = (F32)(token_idx % map_width);
+    F32 py = (F32)(token_idx / map_width);
+
+    G_TileToken t = tokens[token_idx];
+    if (t & G_TileToken_Ladder) {
+      G_Entity *ent = ladders + ladders_count;
+      MemoryZeroStruct(&ent->move);
+      ent->pos = v2f32(px, py);
+      ent->health = 1;
+      ent->tilemap_idx = token_idx;
+      ladders_count += 1;
+    }
+  }
+
+  return ladders_count;
+}
+
+// @Todo: Is there a good reason we don't set the level's 'map' member in here
+// @Todo: Can probably merge this with g_level_refresh_entities()
 function G_Level
 g_level_from_tilemap(G_TileMap *map)
 {
@@ -519,6 +548,8 @@ g_level_from_tilemap(G_TileMap *map)
   G_LevelBoulderInfo boulders = g_boulders_from_tilemap(level.small_boulders, level.large_boulders, map);
   level.small_boulders_count = boulders.small_count;
   level.large_boulders_count = boulders.large_count;
+
+  level.ladders_count = g_ladders_from_tilemap(level.ladders, map);
 
   return level;
 }
@@ -723,13 +754,6 @@ g_entity_crush(G_Entity *entity, G_Level *level)
         g_target.entity = crushed_entity;
         g_target.entity->tilemap_idx = dst_idx;
       }
-#if 0
-      g_target.ent_idx = ent_idx;
-      g_target.dst_idx = dst_idx;
-      g_target.src_tile = src_tile;
-      g_target.ent_tile = ent_tile;
-      g_target.dst_tile = dst_tile;
-#endif
 
       map->tokens[ent_idx] = src_tile;
       map->tokens[dst_idx] = ent_tile;
@@ -828,10 +852,10 @@ g_entity_apply_gravity(G_Entity *entity, G_Level *level)
                       biased_dst_y >= 0 && biased_dst_y < map_height);
 
     S32 ent_idx = (S32)(ent_pos.x + ent_pos.y * map_width + 0.5f);
-    G_TileToken ent_tile = map->tokens[ent_idx];
-    B32 ent_on_ladder = ent_tile & G_TileToken_Ladder;
+    //G_TileToken ent_tile = map->tokens[ent_idx];
+    //B32 ent_on_ladder = ent_tile & G_TileToken_Ladder;
 
-    if (dst_in_map && !ent_on_ladder) {
+    if (dst_in_map) {
       G_TileToken src_tile = G_TileToken_Empty;
       G_TileToken ent_tile = map->tokens[ent_idx];
       if (ent_tile & G_TileToken_Exit) {
@@ -1003,6 +1027,8 @@ g_level_refresh_entities(G_Level *level)
   G_LevelBoulderInfo boulders = g_boulders_from_tilemap(level->small_boulders, level->large_boulders, map);
   level->small_boulders_count = boulders.small_count;
   level->large_boulders_count = boulders.large_count;
+
+  level->ladders_count = g_ladders_from_tilemap(level->ladders, map);
 }
 
 function G_LevelSimResult
@@ -1185,6 +1211,15 @@ g_simulate_level(G_Level *level, G_UndoContext *undo, G_Input *input, G_Resource
     }
   }
 
+  // Ladders
+  U32 ladders_count = level->ladders_count;
+  G_Entity *ladders = level->ladders;
+  for (U32 ladder_idx = 0; ladder_idx < ladders_count; ladder_idx += 1) {
+    G_Entity *ladder = &ladders[ladder_idx];
+    g_entity_apply_gravity(ladder, level);
+    g_transition_v2f32_update(&ladder->move, &ladder->pos, delta_time);
+  }
+
   //
   // Player
   //
@@ -1327,6 +1362,26 @@ g_large_boulder_from_tilemap_idx(G_Level *level, U32 idx)
 
   for (U32 boulder_idx = 0; boulder_idx < large_boulders_count; boulder_idx += 1) {
     G_Entity *ent = &large_boulders[boulder_idx];
+    if (ent->tilemap_idx == idx) {
+      result = ent;
+      break;
+    }
+  }
+
+  return result;
+}
+
+
+function G_Entity *
+g_ladder_from_tilemap_idx(G_Level *level, U32 idx)
+{
+  G_Entity *result = 0;
+
+  U32 ladders_count = level->ladders_count;
+  G_Entity *ladders = level->ladders;
+
+  for (U32 ladder_idx = 0; ladder_idx < ladders_count; ladder_idx += 1) {
+    G_Entity *ent = &ladders[ladder_idx];
     if (ent->tilemap_idx == idx) {
       result = ent;
       break;
