@@ -659,7 +659,9 @@ g_entity_move(G_Entity *entity, G_Level *level, S32 dx, S32 dy, G_EntityMoveTran
         if (to_exit) {
           map->tokens[ent_idx] = (G_TileToken)((U32)ent_tile & ~(U32)mover);
           map->tokens[dst_idx] = (G_TileToken)((U32)dst_tile | (U32)mover);
-          exit_attempted = 1;
+          if (!(ent_tile & G_TileToken_Empty)) {
+            exit_attempted = 1;
+          }
         }
         else if (from_exit) {
           map->tokens[ent_idx] = G_TileToken_Exit;
