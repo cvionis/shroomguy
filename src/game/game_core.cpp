@@ -667,7 +667,7 @@ g_entity_move(G_Entity *entity, G_Level *level, S32 dx, S32 dy, G_EntityMoveTran
         }
         else {
           map->tokens[dst_idx] = (G_TileToken)((U32)dst_tile | (U32)mover);
-          map->tokens[ent_idx] = (G_TileToken)((U32)ent_tile & ~(U32)mover);
+          map->tokens[ent_idx] = (G_TileToken)(((U32)ent_tile & ~(U32)mover) | (U32)G_TileToken_Empty);
         }
 
         entity->tilemap_idx = dst_idx;
