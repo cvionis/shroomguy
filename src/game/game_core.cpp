@@ -659,8 +659,8 @@ g_entity_move(G_Entity *entity, G_Level *level, S32 dx, S32 dy, G_EntityMoveTran
         if (to_exit) {
           map->tokens[ent_idx] = (G_TileToken)((U32)ent_tile & ~(U32)mover);
           map->tokens[dst_idx] = (G_TileToken)((U32)dst_tile | (U32)mover);
-          G_TileToken token_below_exit  = map->tokens[dst_idx - map_width];
-          if (!(token_below_exit & G_TileToken_Empty)) {
+          G_TileToken token_below_exit  = map->tokens[dst_idx + map_width];
+          if (token_below_exit & G_TileToken_Ladder) { // Can only approach exit from below on a ladder
             exit_attempted = 1;
           }
         }
