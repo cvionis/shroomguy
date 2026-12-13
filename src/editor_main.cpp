@@ -14,11 +14,6 @@
 #include "game/game_inc.cpp"
 #include "editor/editor_inc.cpp"
 
-enum ED_Mode {
-  ED_Mode_Level,
-  ED_Mode_LevelSelect,
-};
-
 struct AppState {
   B32 quit;
 
@@ -110,6 +105,7 @@ ed_update_mode_level(AppState *app, G_Input *input, F32 delta_time)
     MemorySet(map->tokens, G_TileToken_Empty, map->width*map->height*sizeof(G_TileToken));
   }
 
+  #if 0
   //
   // Save changes
   //
@@ -120,6 +116,7 @@ ed_update_mode_level(AppState *app, G_Input *input, F32 delta_time)
     app->save_text_a = 1;
     g_transition_f32_start(&app->save_text_tr, 1, 0, 0.05f, G_TransitionCurve_QuinticEaseInOut);
   }
+  #endif
 
   //
   // Update transitions
@@ -133,7 +130,7 @@ static void
 ed_update_mode_level_select(AppState *app, G_Input *input, F32 delta_time)
 {
   G_MapStorage *storage = &app->maps;
-  S32 map_count = 3;
+  S32 map_count = 5; // @Note: Temporary
   G_TileMap *maps = storage->maps;
 
   F32 scale = 16;
@@ -143,12 +140,14 @@ ed_update_mode_level_select(AppState *app, G_Input *input, F32 delta_time)
     (F32)input->mouse.y
   };
 
+  #if 0
   if (g_key_pressed(input, G_Key_F12)) {
     g_maps_write(&app->maps, ED_DEFAULT_MAPS_PATH);
 
     app->save_text_a = 1;
     g_transition_f32_start(&app->save_text_tr, 1, 0, 0.05f, G_TransitionCurve_QuinticEaseInOut);
   }
+  #endif
 
   // Begin dragging
   if (g_mouse_pressed(input, G_MouseButton_Left)) {
@@ -208,7 +207,6 @@ ed_render_mode_level(AppState *app, R_Context *renderer, G_AssetContext *assets)
   r_text(renderer, ED_DEFAULT_MAPS_PATH, font, 24, v2f32(16,8), text_color, 0);
   String8 current_map_idx_str = str8_pushf(tmp.arena, "Current map: %d", app->map_ctrl.current_map_idx);
   r_text(renderer, current_map_idx_str, font, 20, v2f32(16,32), v4f32_scale(text_color,0.88f), 0);
-  r_text(renderer, S8("SAVED"), font, 32, v2f32(16, 620), v4f32(0.5f,0.6f,0.5f,app->save_text_a), 0);
 
   arena_temp_end(tmp);
 }
@@ -217,7 +215,7 @@ static void
 ed_render_mode_level_select(AppState *app, R_Context *renderer, G_AssetContext *assets)
 {
   G_MapStorage *storage = &app->maps;
-  S32 map_count = 3; //(S32)storage->count; // @Note: Temporary // @Todo: Need to track actual count
+  S32 map_count = 5; //(S32)storage->count; // @Note: Temporary // @Todo: Need to track actual count
   G_TileMap *maps = storage->maps;
 
   F32 scale = 16;
@@ -232,18 +230,14 @@ ed_render_mode_level_select(AppState *app, R_Context *renderer, G_AssetContext *
     G_Level *level = &app->levels[map_idx];
     g_render_level(renderer, assets, level, x, y, scale);
 
-    // @Resume
-    #if 0
     TempArena tmp = arena_temp_begin(app->arena);
     {
       String8 str = str8_pushf(tmp.arena, "%d", map_idx);
       r_text(renderer, str, app->font, 24, v2f32(x_center, y - 40), v4f32(1,1,1,1), 0);
     }
     arena_temp_end(tmp);
-    #endif
   }
 
-  //r_text(renderer, S8("SAVED"), app->font, 32, v2f32(16, 620), v4f32(0.5f,0.6f,0.5f,app->save_text_a), 0);
 }
 
 function void
@@ -263,13 +257,13 @@ update(AppState *app)
 
   g_get_input(window, input, events);
   if (g_key_pressed(input, G_Key_F3)) {
-    //app->mode = (ED_Mode)!(U32)app->mode;
-    app->mode = ED_Mode_LevelSelect;
+    app->mode = (ED_Mode)!(U32)app->mode;
+    //app->mode = ED_Mode_LevelSelect;
     G_MapStorage *storage = &app->maps;
     G_TileMap *maps = storage->maps;;
 
     // Populate levels
-    S32 map_count = 3; //(S32)storage->count; // @Note: Temporary // @Todo: Need to track actual count
+    S32 map_count = 5; //(S32)storage->count; // @Note: Temporary // @Todo: Need to track actual count
     for (S32 map_idx = 0; map_idx < map_count; map_idx += 1) {
       G_TileMap *map = &maps[map_idx];
       app->levels[map_idx] = g_level_from_tilemap(map);
@@ -284,6 +278,14 @@ update(AppState *app)
     case ED_Mode_LevelSelect: {
       ed_update_mode_level_select(app, input, delta_time);
     }break;
+  }
+
+  // Save changes
+  if (g_key_pressed(input, G_Key_F12)) {
+    g_maps_write(&app->maps, ED_DEFAULT_MAPS_PATH);
+
+    app->save_text_a = 1;
+    g_transition_f32_start(&app->save_text_tr, 1, 0, 0.05f, G_TransitionCurve_QuinticEaseInOut);
   }
 
   g_transition_f32_update(&app->save_text_tr, &app->save_text_a, delta_time);
@@ -309,6 +311,8 @@ render(AppState *app)
       ed_render_mode_level_select(app, renderer, assets);
     }break;
   }
+
+  r_text(renderer, S8("SAVED"), app->font, 32, v2f32(16, 620), v4f32(0.5f,0.6f,0.5f,app->save_text_a), 0);
 
   #if 0
   TempArena tmp = arena_temp_begin(app->arena);

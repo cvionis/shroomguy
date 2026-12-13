@@ -3,6 +3,11 @@
 #define ED_DEFAULT_MAPS_PATH S8("../data/maps/default.maps")
 #define ED_CHOICES_COUNT 14
 
+enum ED_Mode {
+  ED_Mode_Level,
+  ED_Mode_LevelSelect,
+};
+
 //
 // Undo system
 //
