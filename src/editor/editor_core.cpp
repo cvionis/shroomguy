@@ -586,7 +586,6 @@ ed_map_ctrl_update(ED_MapControl *ctrl, ED_ChoiceControl *choice_ctrl, G_MapStor
 
   F32 base_x = ctrl->base_x;
   F32 base_y = ctrl->base_y;
-  F32 scale = ctrl->scale;
 
   // Map selection
 
@@ -614,6 +613,7 @@ ed_map_ctrl_update(ED_MapControl *ctrl, ED_ChoiceControl *choice_ctrl, G_MapStor
   // @Todo: Pass map storage instead
   G_TileMap *map = ed_map_get(maps, ctrl->current_map_idx);
   S32 tiles_count = map->width * map->height;
+  F32 scale = ctrl->scale;
 
   ctrl->hovered_tile_idx = -1;
   ctrl->selected_tile_idx = -1;
@@ -654,6 +654,41 @@ ed_map_ctrl_update(ED_MapControl *ctrl, ED_ChoiceControl *choice_ctrl, G_MapStor
     ctrl->selected_tile_idx = -1;
   }
 
+  // Draggin'
+
+  V2F32 mouse = {
+    (F32)input->mouse.x,
+    (F32)input->mouse.y
+  };
+
+  if (g_mouse_pressed(input, G_MouseButton_Right)) {
+    // @Note: Not multiplying x0 and y0 by `scale` because base position is
+    // in pixels, not an unscaled offset like level select offsets.
+    F32 x0 = ctrl->base_x;
+    F32 y0 = ctrl->base_y;
+    F32 x1 = x0 + scale * map->width;
+    F32 y1 = y0 + scale * map->height;
+
+    if (mouse.x >= x0 && mouse.x < x1 && mouse.y >= y0 && mouse.y < y1) {
+      ctrl->dragging = 1;
+      ctrl->drag_mouse_start = mouse;
+      ctrl->drag_offset_start = v2f32(base_x, base_y);
+    }
+  }
+  if (ctrl->dragging) {
+    if (g_mouse_down(input, G_MouseButton_Right)) {
+      F32 dx = (mouse.x - ctrl->drag_mouse_start.x);
+      F32 dy = (mouse.y - ctrl->drag_mouse_start.y);
+
+      ctrl->base_x = ctrl->drag_offset_start.x + dx;
+      ctrl->base_y = ctrl->drag_offset_start.y + dy;
+    }
+    else {
+      ctrl->dragging = 0;
+    }
+  }
+
+  #if 0
   if (g_mouse_down(input, G_MouseButton_Right)) {
     static F32 mouse_pan_speed = 2;
     F32 dmx = mx - pmx;
@@ -661,8 +696,10 @@ ed_map_ctrl_update(ED_MapControl *ctrl, ED_ChoiceControl *choice_ctrl, G_MapStor
     ctrl->base_x += dmx * mouse_pan_speed;
     ctrl->base_y += dmy * mouse_pan_speed;
   }
+
   ctrl->prev_mouse_x = mx;
   ctrl->prev_mouse_y = my;
+  #endif
 }
 
 function void
@@ -754,8 +791,8 @@ ed_map_ctrl_render(R_Context *renderer, G_AssetContext *assets, G_MapStorage *ma
     }
     ed_render_sprite(renderer, sprite, spr_x, spr_y, scale, col);
   }
-}
 
+}
 
 //
 // Miscellaneous helpers

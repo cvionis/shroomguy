@@ -83,6 +83,7 @@ g_get_input(OS_Handle window, G_Input *input, OS_EventList *events)
   input->mouse.y = mouse_pos.y;
 }
 
+// @Todo: Implement this similarly to mouse pressed/down
 function B32
 g_key_pressed(G_Input *input, G_Key key)
 {

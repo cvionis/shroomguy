@@ -105,19 +105,6 @@ ed_update_mode_level(AppState *app, G_Input *input, F32 delta_time)
     MemorySet(map->tokens, G_TileToken_Empty, map->width*map->height*sizeof(G_TileToken));
   }
 
-  #if 0
-  //
-  // Save changes
-  //
-
-  if (g_key_pressed(input, G_Key_F12)) {
-    g_maps_write(&app->maps, ED_DEFAULT_MAPS_PATH);
-
-    app->save_text_a = 1;
-    g_transition_f32_start(&app->save_text_tr, 1, 0, 0.05f, G_TransitionCurve_QuinticEaseInOut);
-  }
-  #endif
-
   //
   // Update transitions
   //
@@ -140,15 +127,6 @@ ed_update_mode_level_select(AppState *app, G_Input *input, F32 delta_time)
     (F32)input->mouse.y
   };
 
-  #if 0
-  if (g_key_pressed(input, G_Key_F12)) {
-    g_maps_write(&app->maps, ED_DEFAULT_MAPS_PATH);
-
-    app->save_text_a = 1;
-    g_transition_f32_start(&app->save_text_tr, 1, 0, 0.05f, G_TransitionCurve_QuinticEaseInOut);
-  }
-  #endif
-
   // Begin dragging
   if (g_mouse_pressed(input, G_MouseButton_Left)) {
     app->dragging_map_idx = -1;
@@ -157,7 +135,7 @@ ed_update_mode_level_select(AppState *app, G_Input *input, F32 delta_time)
       G_TileMap *map = &maps[map_idx];
 
       F32 x0 = scale * map->level_select_offset.x;
-      F32 y0 = scale *  map->level_select_offset.y;
+      F32 y0 = scale * map->level_select_offset.y;
       F32 x1 = x0 + scale * map->width;
       F32 y1 = y0 + scale * map->height;
 
@@ -327,6 +305,48 @@ render(AppState *app)
   arena_temp_end(tmp);
   #endif
 
+  {
+    G_TileMap *map = ed_map_get(&app->maps, app->map_ctrl.current_map_idx);
+    F32 scale = app->map_ctrl.scale;
+    F32 base_x = app->map_ctrl.base_x;
+    F32 base_y = app->map_ctrl.base_y;
+
+    F32 x0 = base_x;
+    F32 y0 = base_y;
+    F32 x1 = x0 + scale * map->width;
+    F32 y1 = y0 + scale * map->height;
+#if 0
+    F32 x0 = base_x;
+    F32 y0 = base_y;
+    F32 x1 = x0 + map->width;
+    F32 y1 = y0 + map->height;
+#endif
+    TempArena tmp = arena_temp_begin(arena_get_scratch(0,0));
+
+    String8 str = str8_pushf(tmp.arena, "Mouse: (%d, %d)", app->input.mouse.x, app->input.mouse.y);
+    r_text(renderer, str, app->font, 24, v2f32(20, 500), v4f32(1,1,1,1), 0);
+
+    str = str8_pushf(tmp.arena, "Mouse Pressed: %d", g_mouse_pressed(&app->input, G_MouseButton_Right));
+    r_text(renderer, str, app->font, 24, v2f32(20, 520), v4f32(1,1,1,1), 0);
+
+    str = str8_pushf(tmp.arena, "Mouse Down: %d", g_mouse_down(&app->input, G_MouseButton_Right));
+    r_text(renderer, str, app->font, 24, v2f32(20, 540), v4f32(1,1,1,1), 0);
+
+    str = str8_pushf(tmp.arena, "Dragging: %d", app->map_ctrl.dragging);
+    r_text(renderer, str, app->font, 24, v2f32(20, 560), v4f32(1,1,1,1), 0);
+
+    str = str8_pushf(tmp.arena, "Map bounds: (%.1f, %.1f), (%.1f, %.1f)", x0,y0,x1,y1);
+    r_text(renderer, str, app->font, 24, v2f32(20, 580), v4f32(1,1,1,1), 0);
+
+    str = str8_pushf(tmp.arena, "Map base pos: (%.1f, %.1f)", app->map_ctrl.base_x,app->map_ctrl.base_y);
+    r_text(renderer, str, app->font, 24, v2f32(20, 600), v4f32(1,1,1,1), 0);
+
+    str = str8_pushf(tmp.arena, "Map Scale: %.2f", app->map_ctrl.scale);
+    r_text(renderer, str, app->font, 24, v2f32(20, 620), v4f32(1,1,1,1), 0);
+
+    arena_temp_end(tmp);
+  }
+
   r_flush(renderer);
   r_end_frame(renderer);
 }
@@ -352,12 +372,31 @@ entry_point(void)
   app.undo = ed_undo_make();
   G_TileMap *map = ed_map_get(&app.maps, app.map_ctrl.current_map_idx);
 
+  // Initialize map controls
   {
-    app.map_ctrl.base_x = 400;
-    app.map_ctrl.base_y = 120;
-    app.map_ctrl.scale = 60;
+    G_TileMap *initial_map = map;
+
+    F32 scale = 64;
+    F32 screen_width  = 1264.f;
+    F32 screen_height = 681.f;
+
+    F32 tile_size = scale;
+    F32 tiles_x = (F32)map->width;
+    F32 tiles_y = (F32)map->height;
+
+    F32 total_width  = tiles_x * tile_size;
+    F32 total_height = tiles_y * tile_size;
+
+    F32 base_x = (screen_width - total_width) * 0.5f;
+    F32 base_y = (screen_height - total_height) * 0.5f;
+
+    // @Note: base position is in pixel coordinates
+    app.map_ctrl.base_x = base_x;
+    app.map_ctrl.base_y = base_y;
+    app.map_ctrl.scale = scale;
   }
 
+  // Initialize choice controls
   {
     app.choice_ctrl.scale = 60;
     app.choice_ctrl.base_x = 916;
@@ -367,6 +406,7 @@ entry_point(void)
     app.choice_ctrl.column_size = 6;
   }
 
+  // Initialize resize controls
   {
     app.resize_ctrl.base_x = 1060;
     app.resize_ctrl.base_y = 540;

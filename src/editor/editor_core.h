@@ -96,6 +96,10 @@ struct ED_MapControl {
   S32 current_map_idx;
   S32 hovered_tile_idx = -1;
   S32 selected_tile_idx = -1;
+
+  B32 dragging;
+  V2F32 drag_mouse_start;
+  V2F32 drag_offset_start; // Level pos on screen
 };
 
 function void ed_map_ctrl_update(ED_MapControl *ctrl, ED_ChoiceControl *choice_ctrl, G_MapStorage *maps, ED_UndoContext *undo, G_Input *input);
