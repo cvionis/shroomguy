@@ -600,7 +600,8 @@ ed_map_ctrl_update(ED_MapControl *ctrl, ED_ChoiceControl *choice_ctrl, G_MapStor
   // Scale adjustment
 
   {
-    static F32 scale_granularity = 10;
+    static F32 scale_granularity = 8;
+    F32 scale = ctrl->scale;
 
     if (g_key_pressed(input, G_Key_Equal)) {
       ctrl->scale += scale_granularity;
@@ -609,19 +610,21 @@ ed_map_ctrl_update(ED_MapControl *ctrl, ED_ChoiceControl *choice_ctrl, G_MapStor
       ctrl->scale -= scale_granularity;
     }
 
+    F32 tile_size_pre = scale;
+    F32 tile_size_post = ctrl->scale;
     F32 tiles_x = (F32)map->width;
     F32 tiles_y = (F32)map->height;
-    F32 tile_size = ctrl->scale;
 
-    F32 total_width  = tiles_x * tile_size;
-    F32 total_height = tiles_y * tile_size;
-    F32 screen_width  = 1264.f;
-    F32 screen_height = 681.f;
+    F32 total_width_pre = tiles_x * tile_size_pre;
+    F32 total_height_pre = tiles_y * tile_size_pre;
+    F32 total_width_post = tiles_x * tile_size_post;
+    F32 total_height_post = tiles_y * tile_size_post;
 
-    F32 base_x = (screen_width - total_width) * 0.5f;
-    F32 base_y = (screen_height - total_height) * 0.5f;
-    ctrl->base_x = base_x;
-    ctrl->base_y = base_y;
+    F32 scale_diff_x = (total_width_post - total_width_pre);
+    F32 scale_diff_y = (total_height_post - total_height_pre);
+
+    ctrl->base_x -= scale_diff_x * 0.5f;
+    ctrl->base_y -= scale_diff_y * 0.5f;
   }
 
   // Tile selection in map

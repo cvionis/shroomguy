@@ -74,6 +74,7 @@ enum G_MouseButton {
 
 struct G_Input {
   B32 keys[G_Key_COUNT];
+  B32 prev_keys[G_Key_COUNT];
   struct {
     S32 x;
     S32 y;

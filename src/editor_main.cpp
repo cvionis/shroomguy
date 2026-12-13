@@ -277,7 +277,7 @@ render(AppState *app)
   R_Font *font = app->font;
   G_AssetContext *assets = app->assets;
 
-  r_set_clear_color(v4f32(0,0,0,1));
+  r_set_clear_color(v4f32(0.058,0.059,0.057,1));
   r_set_viewport(os_window_client_rect(window));
   r_begin_frame(renderer);
 
@@ -292,6 +292,7 @@ render(AppState *app)
 
   r_text(renderer, S8("SAVED"), app->font, 32, v2f32(16, 620), v4f32(0.5f,0.6f,0.5f,app->save_text_a), 0);
 
+  // Debug printing
   #if 0
   TempArena tmp = arena_temp_begin(app->arena);
   String8 str = str8_pushf(tmp.arena, "Mouse: (%d, %d)", app->input.mouse.x, app->input.mouse.y);
@@ -305,6 +306,7 @@ render(AppState *app)
   arena_temp_end(tmp);
   #endif
 
+  #if 0
   {
     G_TileMap *map = ed_map_get(&app->maps, app->map_ctrl.current_map_idx);
     F32 scale = app->map_ctrl.scale;
@@ -346,6 +348,7 @@ render(AppState *app)
 
     arena_temp_end(tmp);
   }
+  #endif
 
   r_flush(renderer);
   r_end_frame(renderer);

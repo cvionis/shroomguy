@@ -19,6 +19,9 @@ g_get_input(OS_Handle window, G_Input *input, OS_EventList *events)
   for (S32 i = 0; i < G_MouseButton_COUNT; i += 1) {
     input->mouse.prev_buttons[i] = input->mouse.buttons[i];
   }
+  for (S32 i = 0; i < G_Key_COUNT; i += 1) {
+    input->prev_keys[i] = input->keys[i];
+  }
 
   for (OS_Event *e = events->first; e != 0; e = e->next) {
     G_Key slot = G_Key_Null;
@@ -84,6 +87,7 @@ g_get_input(OS_Handle window, G_Input *input, OS_EventList *events)
   input->mouse.y = mouse_pos.y;
 }
 
+#if 0
 // @Todo: Implement this similarly to mouse pressed/down
 function B32
 g_key_pressed(G_Input *input, G_Key key)
@@ -91,6 +95,19 @@ g_key_pressed(G_Input *input, G_Key key)
   B32 result = input->keys[key];
   input->keys[key] = 0;
   return result;
+}
+
+function B32
+g_key_down(G_Input *input, G_Key key)
+{
+  return input->keys[key];
+}
+#endif
+
+function B32
+g_key_pressed(G_Input *input, G_Key key)
+{
+  return (input->keys[key] && !input->prev_keys[key]);
 }
 
 function B32
@@ -1044,10 +1061,10 @@ g_simulate_level(G_Level *level, G_UndoContext *undo, G_Input *input, G_Resource
   S32 dx = 0;
   S32 dy = 0;
 
-  dy +=       (g_key_pressed(input, G_Key_S) || g_key_pressed(input, G_Key_Down));
-  dy -=       (g_key_pressed(input, G_Key_W) || g_key_pressed(input, G_Key_Up));
-  dx -= !dy * (g_key_pressed(input, G_Key_A) || g_key_pressed(input, G_Key_Left));
-  dx += !dy * (g_key_pressed(input, G_Key_D) || g_key_pressed(input, G_Key_Right));
+  dy +=       (g_key_down(input, G_Key_S) || g_key_pressed(input, G_Key_Down));
+  dy -=       (g_key_down(input, G_Key_W) || g_key_pressed(input, G_Key_Up));
+  dx -= !dy * (g_key_down(input, G_Key_A) || g_key_pressed(input, G_Key_Left));
+  dx += !dy * (g_key_down(input, G_Key_D) || g_key_pressed(input, G_Key_Right));
 
   dx = Clamp(dx, -1, 1);
   dy = Clamp(dy, -1, 1);
