@@ -589,7 +589,7 @@ g_entity_move(G_Entity *entity, G_Level *level, S32 dx, S32 dy, G_EntityMoveTran
 
       B32 should_move = 0;
 
-      if (dst_tile & G_TileToken_Empty) {
+      if (dst_tile == G_TileToken_Empty) {
         should_move = 1;
       }
 
@@ -989,10 +989,10 @@ g_entity_mine(G_Entity *entity, G_Level *level, G_ResourceContext *rsrc, S32 dx,
             dst_ent = g_air_enemy_from_tilemap_idx(level, dst_idx);
             g_rsrc_change(rsrc, -1, 0);
           }
-        }
-        else if (dst_tile & G_TileToken_Resource) {
-          dst_ent = g_rsrc_tile_from_tilemap_idx(level, dst_idx);
-          g_rsrc_change(rsrc, 2, 0);
+          else if (dst_tile & G_TileToken_Resource) {
+            dst_ent = g_rsrc_tile_from_tilemap_idx(level, dst_idx);
+            g_rsrc_change(rsrc, 2, 0);
+          }
         }
 
         if (dst_ent) {
