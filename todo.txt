@@ -1,5 +1,8 @@
 // TODO
 
+- editor: get undo system working
+- editor: improve interface and controls for tile choice; arrow keys to navigate tile choices, + and - (or mouse scroll) for scale change.
+- editor: fixing clunky animations
 
 ** What if instead of selecting which movement behaviors apply to each kind of tile/entity/object piecewise in each relevant function
    with an if statement, you give entities behavior flag?

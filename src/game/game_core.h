@@ -60,6 +60,7 @@ enum G_Key {
   G_Key_F11,
   G_Key_F12,
   G_Key_Minus,
+  G_Key_Equal,
   G_Key_COUNT,
 };
 

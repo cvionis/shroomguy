@@ -63,6 +63,7 @@ g_get_input(OS_Handle window, G_Input *input, OS_EventList *events)
       case OS_Key_F11:   { slot = G_Key_F11;   }break;
       case OS_Key_F12:   { slot = G_Key_F12;   }break;
       case OS_Key_Minus: { slot = G_Key_Minus; }break;
+      case OS_Key_Equal:  { slot = G_Key_Equal;  }break;
 
       case OS_Key_MouseLeft:   { mouse_slot = G_MouseButton_Left;   }break;
       case OS_Key_MouseMiddle: { mouse_slot = G_MouseButton_Middle; }break;

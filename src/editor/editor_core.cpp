@@ -584,9 +584,6 @@ ed_map_ctrl_update(ED_MapControl *ctrl, ED_ChoiceControl *choice_ctrl, G_MapStor
   F32 pmx = ctrl->prev_mouse_x;
   F32 pmy = ctrl->prev_mouse_y;
 
-  F32 base_x = ctrl->base_x;
-  F32 base_y = ctrl->base_y;
-
   // Map selection
 
   if (g_key_pressed(input, G_Key_Right)) {
@@ -598,22 +595,42 @@ ed_map_ctrl_update(ED_MapControl *ctrl, ED_ChoiceControl *choice_ctrl, G_MapStor
     ctrl->current_map_idx = Max(ctrl->current_map_idx, 0);
   }
 
+  G_TileMap *map = ed_map_get(maps, ctrl->current_map_idx);
+
   // Scale adjustment
 
-  static F32 scale_granularity = 10;
-  if (g_key_pressed(input, G_Key_Up)) {
-    ctrl->scale += scale_granularity;
-  }
-  if (g_key_pressed(input, G_Key_Down)) {
-    ctrl->scale -= scale_granularity;
+  {
+    static F32 scale_granularity = 10;
+
+    if (g_key_pressed(input, G_Key_Equal)) {
+      ctrl->scale += scale_granularity;
+    }
+    if (g_key_pressed(input, G_Key_Minus)) {
+      ctrl->scale -= scale_granularity;
+    }
+
+    F32 tiles_x = (F32)map->width;
+    F32 tiles_y = (F32)map->height;
+    F32 tile_size = ctrl->scale;
+
+    F32 total_width  = tiles_x * tile_size;
+    F32 total_height = tiles_y * tile_size;
+    F32 screen_width  = 1264.f;
+    F32 screen_height = 681.f;
+
+    F32 base_x = (screen_width - total_width) * 0.5f;
+    F32 base_y = (screen_height - total_height) * 0.5f;
+    ctrl->base_x = base_x;
+    ctrl->base_y = base_y;
   }
 
   // Tile selection in map
 
   // @Todo: Pass map storage instead
-  G_TileMap *map = ed_map_get(maps, ctrl->current_map_idx);
   S32 tiles_count = map->width * map->height;
   F32 scale = ctrl->scale;
+  F32 base_x = ctrl->base_x;
+  F32 base_y = ctrl->base_y;
 
   ctrl->hovered_tile_idx = -1;
   ctrl->selected_tile_idx = -1;

@@ -1,95 +1,95 @@
 global char *os_key_string_table[] = {
-  "Null", 
-  "Escape", 
-  "F1", 
-  "F2", 
-  "F3", 
-  "F4", 
-  "F5", 
-  "F6", 
-  "F7", 
-  "F8", 
-  "F9", 
-  "F10", 
-  "F11", 
-  "F12", 
-  "F13", 
-  "F14", 
-  "F15", 
-  "F16", 
-  "F17", 
-  "F18", 
-  "F19", 
-  "F20", 
-  "F21", 
-  "F22", 
-  "F23", 
-  "F24", 
-  "Grave Accent", 
-  "0", 
-  "1", 
-  "2", 
-  "3", 
-  "4", 
-  "5", 
-  "6", 
-  "7", 
-  "8", 
-  "9", 
-  "Minus", 
-  "Equal", 
-  "Backspace", 
-  "Delete", 
-  "Tab", 
-  "A", 
-  "B", 
-  "C", 
-  "D", 
-  "E", 
-  "F", 
-  "G", 
-  "H", 
-  "I", 
-  "J", 
-  "K", 
-  "L", 
-  "M", 
-  "N", 
-  "O", 
-  "P", 
-  "Q", 
-  "R", 
-  "S", 
-  "T", 
-  "U", 
-  "V", 
-  "W", 
+  "Null",
+  "Escape",
+  "F1",
+  "F2",
+  "F3",
+  "F4",
+  "F5",
+  "F6",
+  "F7",
+  "F8",
+  "F9",
+  "F10",
+  "F11",
+  "F12",
+  "F13",
+  "F14",
+  "F15",
+  "F16",
+  "F17",
+  "F18",
+  "F19",
+  "F20",
+  "F21",
+  "F22",
+  "F23",
+  "F24",
+  "Grave Accent",
+  "0",
+  "1",
+  "2",
+  "3",
+  "4",
+  "5",
+  "6",
+  "7",
+  "8",
+  "9",
+  "Minus",
+  "Equal",
+  "Backspace",
+  "Delete",
+  "Tab",
+  "A",
+  "B",
+  "C",
+  "D",
+  "E",
+  "F",
+  "G",
+  "H",
+  "I",
+  "J",
+  "K",
+  "L",
+  "M",
+  "N",
+  "O",
+  "P",
+  "Q",
+  "R",
+  "S",
+  "T",
+  "U",
+  "V",
+  "W",
   "X",
-  "Y", 
-  "Z", 
-  "Space", 
-  "Enter", 
-  "Ctrl", 
-  "Shift", 
-  "Alt", 
-  "Up", 
-  "Left", 
-  "Down", 
-  "Right", 
-  "Page Up", 
-  "Page Down", 
-  "Home", 
-  "End", 
-  "Forward Slash", 
-  "Period", 
-  "Comma", 
-  "Quote", 
-  "Left Bracket", 
-  "Right Bracket", 
-  "Insert", 
-  "Left Mouse Button", 
-  "Middle Mouse Button", 
-  "Right Mouse Button", 
+  "Y",
+  "Z",
+  "Space",
+  "Enter",
+  "Ctrl",
+  "Shift",
+  "Alt",
+  "Up",
+  "Left",
+  "Down",
+  "Right",
+  "Page Up",
+  "Page Down",
+  "Home",
+  "End",
+  "Forward Slash",
+  "Period",
+  "Comma",
+  "Quote",
+  "Left Bracket",
+  "Right Bracket",
+  "Insert",
+  "Left Mouse Button",
+  "Middle Mouse Button",
+  "Right Mouse Button",
   "Semicolon"
 };
 
@@ -126,13 +126,13 @@ global OS_CodepointEntry os_key_codepoint_table[] = {
 
 struct OS_Gfx_State {
   // Events
-  Arena *event_arena; 
+  Arena *event_arena;
   OS_EventList *event_list;
-  
+
   B32 cursor_clamp;
   B32 cursor_hide;
-  
-  
+
+
   B32 window_fullscreen;
   RectU32 prev_window_rect;
 };
@@ -148,7 +148,7 @@ function void
 os_push_event(OS_Event event)
 {
   OS_Event *e = ArenaPushStruct(os_gfx_state.event_arena, OS_Event);
-  MemoryCopyStruct(e, &event); 
+  MemoryCopyStruct(e, &event);
   DLLPushBack(os_gfx_state.event_list->first, os_gfx_state.event_list->last, e);
 }
 
@@ -159,11 +159,11 @@ os_get_events(void)
   // Reset the event list
   arena_clear(os_gfx_state.event_arena);
   os_gfx_state.event_list = ArenaPushStruct(os_gfx_state.event_arena, OS_EventList);
-  
+
   // Get a fresh new set of events from the OS
   os_build_event_list();
   OS_EventList *events = os_gfx_state.event_list;
-  
+
   return events;
 }
 
