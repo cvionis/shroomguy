@@ -1666,7 +1666,6 @@ g_render_tilemap(R_Context *renderer, G_AssetContext *assets, G_TileMap *map, F3
 function void
 g_render_level(R_Context *renderer, G_AssetContext *assets, G_Level *level, F32 x, F32 y, F32 scale)
 {
-
   g_render_tilemap(renderer, assets, level->map, x, y, scale);
 
   {

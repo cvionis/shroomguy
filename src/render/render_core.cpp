@@ -191,7 +191,11 @@ function void
 r_begin_frame(R_Context *ctx)
 {
   arena_clear(ctx->frame_arena);
+
+  ctx->batch_list_first = 0;
+  ctx->batch_list_last = 0;
   ctx->batch_table = ArenaPushArray(ctx->frame_arena, R_BatchSlot, R_BATCH_TABLE_SLOTS);
+  ctx->batch_count = 0; // @Resume: should I do this? this wasn't here before for some reason
 
   r_backend_begin_frame();
 }
@@ -211,6 +215,7 @@ r_end_frame(R_Context *ctx)
   r_backend_end_frame();
 }
 
+
 function void
 r_quad(R_Context *ctx, R_Quad *quad, R_Texture *texture)
 {
@@ -226,7 +231,7 @@ r_quad(R_Context *ctx, R_Quad *quad, R_Texture *texture)
     slot->batch = batch;
     ctx->batch_count += 1;
   }
-  r_batch_push_quad(ctx->frame_arena, batch, quad);
+  r_batch_push_quad(ctx->frame_arena, slot->batch, quad);
 }
 
 function void

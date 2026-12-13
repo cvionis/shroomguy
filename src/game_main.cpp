@@ -205,7 +205,9 @@ render(void)
 
     F32 base_x = (screen_width - total_width) * 0.5f;
     F32 base_y = (screen_height - total_height) * 0.5f;
+    for (S32 i = 0; i < 6; i +=1) {
     g_render_level(renderer, assets, &game.level, base_x, base_y, scale);
+    }
 
     V4F32 col = v4f32(0.9f,0.9f,0.9f, game.blackout_state.v);
 
