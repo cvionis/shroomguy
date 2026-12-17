@@ -1,7 +1,7 @@
 #pragma once
 
 #define ED_DEFAULT_MAPS_PATH S8("../data/maps/default.maps")
-#define ED_CHOICES_COUNT 14
+#define ED_CHOICES_COUNT 12
 
 enum ED_Mode {
   ED_Mode_Level,
@@ -53,29 +53,28 @@ struct ED_ChoiceControl {
   S32 selected_choice_idx = -1;
 
   G_TransitionF32 base_x_transition;
+
+  B32 erase;
 };
 
 struct ED_ChoiceEntry {
   String8 path;
   G_TileToken token;
-  G_Key keybind;
 };
 
 global ED_ChoiceEntry ed_choice_table[ED_CHOICES_COUNT] = {
-  { S8("sprites/empty.png"), G_TileToken_Empty, G_Key_1 },
-  { S8("sprites/dirt.png"), G_TileToken_Dirt, G_Key_2 },
-  { S8("sprites/stone_t1.png"), G_TileToken_StoneT1, G_Key_3 },
-  { S8("sprites/ore_t2.png"), G_TileToken_OreT2, G_Key_4 },
-  { S8("sprites/bedrock.png"), G_TileToken_Bedrock, G_Key_5 },
-  { S8("sprites/lava.png"), G_TileToken_Lava, G_Key_6 },
-  { S8("sprites/boulder_small.png"), G_TileToken_BoulderSmall, G_Key_7 },
-  { S8("sprites/boulder_large.png"), G_TileToken_BoulderLarge, G_Key_8 },
-  { S8("sprites/player.png"), G_TileToken_Player, G_Key_9 },
-  { S8("sprites/enemy_ground.png"), G_TileToken_EnemyGround, G_Key_Q },
-  { S8("sprites/enemy_air.png"), G_TileToken_EnemyAir, G_Key_W },
-  { S8("sprites/exit.png"), G_TileToken_Exit, G_Key_E },
-  { S8("sprites/resource.png"), G_TileToken_Resource, G_Key_R },
-  { S8("sprites/ladder.png"), G_TileToken_Ladder, G_Key_A },
+  { S8("sprites/dirt.png"), G_TileToken_Dirt },
+  { S8("sprites/stone_t1.png"), G_TileToken_StoneT1 },
+  { S8("sprites/ore_t2.png"), G_TileToken_OreT2 },
+  { S8("sprites/bedrock.png"), G_TileToken_Bedrock },
+  { S8("sprites/lava.png"), G_TileToken_Lava },
+  { S8("sprites/boulder_small.png"), G_TileToken_BoulderSmall },
+  { S8("sprites/boulder_large.png"), G_TileToken_BoulderLarge },
+  { S8("sprites/ladder.png"), G_TileToken_Ladder },
+  { S8("sprites/resource.png"), G_TileToken_Resource },
+  { S8("sprites/player.png"), G_TileToken_Player },
+  { S8("sprites/enemy_ground.png"), G_TileToken_EnemyGround },
+  { S8("sprites/enemy_air.png"), G_TileToken_EnemyAir },
 };
 
 function void ed_choice_ctrl_update(ED_ChoiceControl *ctrl, G_Input *input);

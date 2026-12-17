@@ -50,8 +50,8 @@ struct AppState {
 static void
 ed_update_mode_level(AppState *app, G_Input *input, F32 delta_time)
 {
-  ed_map_ctrl_update(&app->map_ctrl, &app->choice_ctrl, &app->maps, &app->undo, input);
   ed_choice_ctrl_update(&app->choice_ctrl, input);
+  ed_map_ctrl_update(&app->map_ctrl, &app->choice_ctrl, &app->maps, &app->undo, input);
   ed_resize_ctrl_update(&app->resize_ctrl, &app->map_ctrl, &app->maps, &app->undo, input);
 
   //
@@ -182,9 +182,16 @@ ed_render_mode_level(AppState *app, R_Context *renderer, G_AssetContext *assets)
 
   V4F32 text_color = v4f32(0.4f,0.4f,0.4f,1.f);
 
-  r_text(renderer, ED_DEFAULT_MAPS_PATH, font, 24, v2f32(16,8), text_color, 0);
+  r_text(renderer, ED_DEFAULT_MAPS_PATH, font, 20, v2f32(16,8), text_color, 0);
   String8 current_map_idx_str = str8_pushf(tmp.arena, "Current map: %d", app->map_ctrl.current_map_idx);
-  r_text(renderer, current_map_idx_str, font, 20, v2f32(16,32), v4f32_scale(text_color,0.88f), 0);
+  r_text(renderer, current_map_idx_str, font, 14, v2f32(16,32), v4f32_scale(text_color,0.9f), 0);
+
+  if (app->choice_ctrl.erase) {
+    r_text(renderer, S8("MODE: ERASE"), font, 20, v2f32(16,640), text_color, 0);
+  }
+  else {
+    r_text(renderer, S8("MODE: PAINT"), font, 20, v2f32(16,640), text_color, 0);
+  }
 
   arena_temp_end(tmp);
 }
@@ -406,7 +413,7 @@ entry_point(void)
     app.choice_ctrl.base_y = 40;
     app.choice_ctrl.pad_x = 120;
     app.choice_ctrl.pad_y = 8;
-    app.choice_ctrl.column_size = 6;
+    app.choice_ctrl.column_size = 4;
   }
 
   // Initialize resize controls

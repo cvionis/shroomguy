@@ -1061,10 +1061,10 @@ g_simulate_level(G_Level *level, G_UndoContext *undo, G_Input *input, G_Resource
   S32 dx = 0;
   S32 dy = 0;
 
-  dy +=       (g_key_down(input, G_Key_S) || g_key_pressed(input, G_Key_Down));
-  dy -=       (g_key_down(input, G_Key_W) || g_key_pressed(input, G_Key_Up));
-  dx -= !dy * (g_key_down(input, G_Key_A) || g_key_pressed(input, G_Key_Left));
-  dx += !dy * (g_key_down(input, G_Key_D) || g_key_pressed(input, G_Key_Right));
+  dy +=       (g_key_pressed(input, G_Key_S) || g_key_pressed(input, G_Key_Down));
+  dy -=       (g_key_pressed(input, G_Key_W) || g_key_pressed(input, G_Key_Up));
+  dx -= !dy * (g_key_pressed(input, G_Key_A) || g_key_pressed(input, G_Key_Left));
+  dx += !dy * (g_key_pressed(input, G_Key_D) || g_key_pressed(input, G_Key_Right));
 
   dx = Clamp(dx, -1, 1);
   dy = Clamp(dy, -1, 1);

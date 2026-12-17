@@ -279,6 +279,15 @@ ed_tilemap_row_remove_bottom(Arena *arena, G_TileMap *map)
 function void
 ed_choice_ctrl_update(ED_ChoiceControl *ctrl, G_Input *input)
 {
+  // Editor mode / eraser toggle
+
+  B32 erase = ctrl->erase;
+  if (g_key_pressed(input, G_Key_E)) {
+    erase = !erase;
+  }
+
+  // Tile choice selection
+
   F32 scale = ctrl->scale;
   F32 base_x = ctrl->base_x;
   F32 base_y = ctrl->base_y;
@@ -290,10 +299,9 @@ ed_choice_ctrl_update(ED_ChoiceControl *ctrl, G_Input *input)
   F32 my = input->mouse.y;
 
   S32 hovered_choice_idx = -1;
+  S32 selected_choice_idx = ctrl->selected_choice_idx;
 
   for (S32 choice_idx = 0; choice_idx < ED_CHOICES_COUNT; choice_idx += 1) {
-    ED_ChoiceEntry *choice = &ed_choice_table[choice_idx];
-
     F32 choice_x_min = base_x + pad_x*(choice_idx / column_size);
     F32 choice_y_min = base_y + (scale+pad_y)*(choice_idx % column_size);
     F32 choice_x_max = choice_x_min + scale;
@@ -307,18 +315,18 @@ ed_choice_ctrl_update(ED_ChoiceControl *ctrl, G_Input *input)
   }
 
   if (hovered_choice_idx >= 0 && hovered_choice_idx < ED_CHOICES_COUNT) {
-    ctrl->hovered_choice_idx = hovered_choice_idx; // @Todo: Why are we doing this here
     if (g_mouse_pressed(input, G_MouseButton_Left)) {
-      ctrl->selected_choice_idx = hovered_choice_idx;
+      selected_choice_idx = hovered_choice_idx;
+      erase = 0;
     }
   }
+  selected_choice_idx += g_key_pressed(input, G_Key_Down);
+  selected_choice_idx -= g_key_pressed(input, G_Key_Up);
+  selected_choice_idx = Clamp(selected_choice_idx, 0, ED_CHOICES_COUNT-1);
 
-  for (S32 choice_idx = 0; choice_idx < ED_CHOICES_COUNT; choice_idx += 1) {
-    ED_ChoiceEntry *choice = &ed_choice_table[choice_idx];
-    if (g_key_pressed(input, choice->keybind)) {
-      ctrl->selected_choice_idx = choice_idx;
-    }
-  }
+  ctrl->erase = erase;
+  ctrl->hovered_choice_idx = hovered_choice_idx;
+  ctrl->selected_choice_idx = selected_choice_idx;
 }
 
 function void
@@ -394,12 +402,6 @@ ed_choice_ctrl_render(Arena *arena, R_Context *renderer, R_Font *font, G_AssetCo
       quad.border_thickness = 1.6f;
       r_quad(renderer, &quad, 0);
     }
-
-    U32 keybind_codepoint = ed_codepoint_from_key(choice->keybind);
-    String8 keybind_str = str8_pushf(arena, "%c", keybind_codepoint);
-
-    V2F32 text_pos = v2f32(spr_x + scale*1.4f, spr_y + pad_y*2);
-    r_text(renderer, keybind_str, font, 32, text_pos, text_color, 0);
   }
 }
 
@@ -670,8 +672,13 @@ ed_map_ctrl_update(ED_MapControl *ctrl, ED_ChoiceControl *choice_ctrl, G_MapStor
     if (choice->token & G_TileToken_Player) {
       choice->token = (G_TileToken)((U32)choice->token | (U32)G_TileToken_Exit);
     }
-    map->tokens[ctrl->selected_tile_idx] = choice->token;
-    ctrl->selected_tile_idx = -1;
+
+    G_TileToken painted_token = choice->token;
+    if (choice_ctrl->erase) {
+      painted_token = G_TileToken_Empty;
+    }
+    map->tokens[ctrl->selected_tile_idx] = painted_token;
+    // @Resume: have to click twice to erase first time only when hovering over the same tile you just painted. hovered_tile_idx is the problem.
   }
 
   // Draggin'
@@ -707,19 +714,6 @@ ed_map_ctrl_update(ED_MapControl *ctrl, ED_ChoiceControl *choice_ctrl, G_MapStor
       ctrl->dragging = 0;
     }
   }
-
-  #if 0
-  if (g_mouse_down(input, G_MouseButton_Right)) {
-    static F32 mouse_pan_speed = 2;
-    F32 dmx = mx - pmx;
-    F32 dmy = my - pmy;
-    ctrl->base_x += dmx * mouse_pan_speed;
-    ctrl->base_y += dmy * mouse_pan_speed;
-  }
-
-  ctrl->prev_mouse_x = mx;
-  ctrl->prev_mouse_y = my;
-  #endif
 }
 
 function void
@@ -738,8 +732,9 @@ ed_map_ctrl_render(R_Context *renderer, G_AssetContext *assets, G_MapStorage *ma
 
   F32 spr_x;
   F32 spr_y;
-  G_Sprite *sprite = g_assets_get_sprite(assets, S8("sprites/empty.png"));
+  G_Sprite *sprite = g_assets_get_sprite(assets, S8("sprites/null.png"));
 
+  #if 0
   // Background tiles
   for (U32 token_idx = 0; token_idx < token_count; token_idx += 1) {
     spr_x = base_x + scale * (token_idx % map_width);
@@ -747,16 +742,17 @@ ed_map_ctrl_render(R_Context *renderer, G_AssetContext *assets, G_MapStorage *ma
 
     g_render_sprite(renderer, sprite, spr_x, spr_y, scale, G_SpriteRenderFlags_None);
   }
+  #endif
 
   // All other tiles
   for (S32 token_idx = 0; token_idx < token_count; token_idx += 1) {
-    sprite = g_assets_get_sprite(assets, S8("sprites/null.png"));
+    G_Sprite *sprite = g_assets_get_sprite(assets, S8("sprites/null.png"));
 
     spr_x = base_x + scale * (token_idx % map_width);
     spr_y = base_y + scale * (token_idx / map_width);
 
     G_TileToken token = tokens[token_idx];
-    if (token & G_TileToken_Empty) {
+    if (token == G_TileToken_Empty) {
       sprite = g_assets_get_sprite(assets, S8("sprites/empty.png"));
     }
     if (token & G_TileToken_Dirt) {
