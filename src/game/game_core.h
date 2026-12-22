@@ -324,7 +324,7 @@ struct G_MapStorage {
 };
 
 function G_MapStorage g_maps_read(String8 path);
-function void g_maps_write(G_MapStorage *maps, String8 path);
+function B32 g_maps_write(G_MapStorage *maps, String8 path);
 function G_TileMap g_maps_get_copy(G_MapStorage *maps, U32 map_idx);
 
 //

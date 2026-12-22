@@ -65,12 +65,14 @@ set targets=%targets% %root%\src\game_main.cpp
 
 :: --- Compile and link the main program  ---------------------------------
 pushd %root%\build
-cl.exe %compiler_flags% %includes% %targets% %linker_flags%
+rc.exe /nologo /fo game_main.res %root%\src\game_main.rc
+cl.exe %compiler_flags% %includes% %targets% game_main.res %linker_flags%
 
 :: --- Compile and link the editor ----------------------------------------
 set editor_flags=/Fe:editor.exe /nologo /FC /Zi /diagnostics:caret /std:c++17
 set editor_flags=%editor_flags% %cl_optimize_flags% %cl_build_flags%
-cl.exe %editor_flags% %includes% %root%\src\editor_main.cpp %linker_flags%
+rc.exe /nologo /fo editor_main.res %root%\src\editor_main.rc
+cl.exe %editor_flags% %includes% %root%\src\editor_main.cpp editor_main.res %linker_flags%
 popd
 
 :: --- Unset variables ----------------------------------------------------

@@ -20,18 +20,22 @@ struct AppState {
   Arena *arena;
   OS_Handle window;
   R_Context *renderer;
+  R_Context *ui_renderer; // @Note: Flushed after 'renderer' so the UI is always on top of the map
   R_Font *font;
 
   G_Input input;
   G_AssetContext *assets;
   G_MapStorage maps;
+  G_MapStorage *saved_maps; // What's currently on disk
+  B32 unsaved_changes;
 
   ED_Mode mode;
+  ED_Layout layout;
+  ED_MenuControl menu_ctrl;
   ED_ChoiceControl choice_ctrl;
-  ED_ResizeControl resize_ctrl;
   ED_MapControl map_ctrl;
 
-  G_Level levels[64];
+  G_Level *levels; // Indexed by map; G_MAPS_MAX entries
 
   ED_UndoContext undo;
 
@@ -39,89 +43,106 @@ struct AppState {
   S32 dragging_map_idx = -1;
   V2F32 drag_mouse_start;
   V2F32 drag_offset_start;
-
-  F32 save_text_a;
-  G_TransitionF32 save_text_tr;
-
-  B32 ctrl_toggle = 1;
 };
 
-
 static void
-ed_update_mode_level(AppState *app, G_Input *input, F32 delta_time)
+ed_run_command(AppState *app, ED_Command command)
 {
-  ed_choice_ctrl_update(&app->choice_ctrl, input);
-  ed_map_ctrl_update(&app->map_ctrl, &app->choice_ctrl, &app->maps, &app->undo, input);
-  ed_resize_ctrl_update(&app->resize_ctrl, &app->map_ctrl, &app->maps, &app->undo, input);
-
-  //
-  // Show/hide ctrls
-  //
-
-  B32 do_ctrl_transition = 0;
-  if (g_key_pressed(input, G_Key_F1)) {
-    do_ctrl_transition = 1;
-  }
-
   ED_ChoiceControl *choice_ctrl = &app->choice_ctrl;
-  ED_ResizeControl *resize_ctrl = &app->resize_ctrl;
-
-  B32 transition_inactive = !(resize_ctrl->base_x_transition.active && choice_ctrl->base_x_transition.active);
-
-  if (do_ctrl_transition && transition_inactive) {
-    static F32 base_x_offset = 400;
-
-    switch (app->ctrl_toggle) {
-      case 0: {
-        g_transition_f32_start(&choice_ctrl->base_x_transition, choice_ctrl->base_x, choice_ctrl->base_x - base_x_offset, 0.123f, G_TransitionCurve_QuinticEaseInOut);
-        g_transition_f32_start(&resize_ctrl->base_x_transition, resize_ctrl->base_x, resize_ctrl->base_x - base_x_offset, 0.123f, G_TransitionCurve_QuinticEaseInOut);
-        app->ctrl_toggle = 1;
-      }break;
-      case 1: {
-        g_transition_f32_start(&choice_ctrl->base_x_transition, choice_ctrl->base_x, choice_ctrl->base_x + base_x_offset, 0.115f, G_TransitionCurve_ExponentialEaseIn);
-        g_transition_f32_start(&resize_ctrl->base_x_transition, resize_ctrl->base_x, resize_ctrl->base_x + base_x_offset, 0.115f, G_TransitionCurve_ExponentialEaseIn);
-        app->ctrl_toggle = 0;
-      }break;
-    }
-  }
-
   ED_MapControl *map_ctrl = &app->map_ctrl;
   G_TileMap *map = ed_map_get(&app->maps, map_ctrl->current_map_idx);
 
-  //
-  // Undo
-  //
+  switch (command) {
+    case ED_Command_Save: {
+      if (g_maps_write(&app->maps, ED_DEFAULT_MAPS_PATH)) {
+        MemoryCopyStruct(app->saved_maps, &app->maps);
+      }
+    }break;
+    case ED_Command_Exit: {
+      app->quit = 1;
+    }break;
 
-  if (g_key_pressed(input, G_Key_Z)) {
-    ed_undo_pop(&app->undo, map);
-    map_ctrl->painting = 0;
+    case ED_Command_Undo: {
+      ed_undo_pop(&app->undo, map);
+      map_ctrl->painting = 0;
+    }break;
+    case ED_Command_ToggleErase: {
+      choice_ctrl->erase = !choice_ctrl->erase;
+    }break;
+    case ED_Command_ClearMap: {
+      ed_undo_push(&app->undo, map);
+      U32 tokens_count = map->width * map->height;
+      for (U32 token_idx = 0; token_idx < tokens_count; token_idx += 1) {
+        map->tokens[token_idx] = G_TileToken_Empty;
+      }
+    }break;
+
+    case ED_Command_ZoomIn: {
+      ed_map_ctrl_zoom(map_ctrl, map, ED_ZOOM_STEP);
+    }break;
+    case ED_Command_ZoomOut: {
+      ed_map_ctrl_zoom(map_ctrl, map, -ED_ZOOM_STEP);
+    }break;
+    case ED_Command_CenterMap: {
+      ed_map_ctrl_center(map_ctrl, map, app->layout.viewport);
+    }break;
+    case ED_Command_TogglePalette: {
+      choice_ctrl->hidden = !choice_ctrl->hidden;
+      F32 dst_width = ED_PALETTE_WIDTH;
+      if (choice_ctrl->hidden) {
+        dst_width = 0;
+      }
+      g_transition_f32_start(&choice_ctrl->visible_width_transition, choice_ctrl->visible_width, dst_width, 0.123f, G_TransitionCurve_QuinticEaseInOut);
+    }break;
+    case ED_Command_LevelSelect: {
+      app->mode = (ED_Mode)!(U32)app->mode;
+      app->dragging_map_idx = -1;
+
+      // Populate levels
+      G_TileMap *maps = app->maps.maps;
+      S32 map_count = 5; //(S32)storage->count; // @Note: Temporary // @Todo: Need to track actual count
+      for (S32 map_idx = 0; map_idx < map_count; map_idx += 1) {
+        app->levels[map_idx] = g_level_from_tilemap(&maps[map_idx]);
+        app->levels[map_idx].map = &maps[map_idx];
+      }
+    }break;
+
+    case ED_Command_PreviousMap: {
+      ed_map_ctrl_select(map_ctrl, &app->undo, map_ctrl->current_map_idx - 1);
+    }break;
+    case ED_Command_NextMap: {
+      ed_map_ctrl_select(map_ctrl, &app->undo, map_ctrl->current_map_idx + 1);
+    }break;
+    case ED_Command_ColumnAppendLeft:
+    case ED_Command_ColumnAppendRight:
+    case ED_Command_RowAppendTop:
+    case ED_Command_RowAppendBottom:
+    case ED_Command_ColumnRemoveLeft:
+    case ED_Command_ColumnRemoveRight:
+    case ED_Command_RowRemoveTop:
+    case ED_Command_RowRemoveBottom: {
+      ed_tilemap_resize(map, &app->undo, command);
+      map_ctrl->painting = 0;
+    }break;
   }
-
-  //
-  // Clear map tiles
-  //
-
-  if (g_key_pressed(input, G_Key_F8)) {
-    ed_undo_push(&app->undo, map);
-    MemorySet(map->tokens, G_TileToken_Empty, map->width*map->height*sizeof(G_TileToken));
-  }
-
-  //
-  // Update transitions
-  //
-
-  g_transition_f32_update(&choice_ctrl->base_x_transition, &choice_ctrl->base_x, delta_time);
-  g_transition_f32_update(&resize_ctrl->base_x_transition, &resize_ctrl->base_x, delta_time);
 }
 
 static void
-ed_update_mode_level_select(AppState *app, G_Input *input, F32 delta_time)
+ed_update_mode_level(AppState *app, G_Input *input, B32 menu_open)
+{
+  ed_choice_ctrl_update(&app->choice_ctrl, app->layout.palette, input);
+  ed_map_ctrl_update(&app->map_ctrl, &app->choice_ctrl, &app->maps, &app->undo, app->layout.viewport, menu_open, input);
+}
+
+static void
+ed_update_mode_level_select(AppState *app, G_Input *input, B32 menu_open)
 {
   G_MapStorage *storage = &app->maps;
   S32 map_count = 5; // @Note: Temporary
   G_TileMap *maps = storage->maps;
 
   F32 scale = 16;
+  RectF32 viewport = app->layout.viewport;
 
   V2F32 mouse = {
     (F32)input->mouse.x,
@@ -129,14 +150,14 @@ ed_update_mode_level_select(AppState *app, G_Input *input, F32 delta_time)
   };
 
   // Begin dragging
-  if (g_mouse_pressed(input, G_MouseButton_Left)) {
+  if (g_mouse_pressed(input, G_MouseButton_Left) && !menu_open && ed_point_in_rect(mouse.x, mouse.y, viewport)) {
     app->dragging_map_idx = -1;
 
     for (S32 map_idx = 0; map_idx < map_count; map_idx += 1) {
       G_TileMap *map = &maps[map_idx];
 
-      F32 x0 = scale * map->level_select_offset.x;
-      F32 y0 = scale * map->level_select_offset.y;
+      F32 x0 = viewport.x0 + scale * map->level_select_offset.x;
+      F32 y0 = viewport.y0 + scale * map->level_select_offset.y;
       F32 x1 = x0 + scale * map->width;
       F32 y1 = y0 + scale * map->height;
 
@@ -169,32 +190,73 @@ static void
 ed_render_mode_level(AppState *app, R_Context *renderer, G_AssetContext *assets)
 {
   R_Font *font = app->font;
+  ED_MapControl *map_ctrl = &app->map_ctrl;
+  G_TileMap *map = ed_map_get(&app->maps, map_ctrl->current_map_idx);
 
-  // @Todo: Why even pass an arena to choice_ctrl_render? Just use a scratch arena inside the function.
+  ed_map_ctrl_render(renderer, assets, &app->maps, map_ctrl);
+  ed_choice_ctrl_render(app->ui_renderer, font, assets, app->layout.palette, &app->choice_ctrl);
+
+  //
+  // Viewport text
+  //
+
+  RectF32 viewport = app->layout.viewport;
+  RectF32 top_rect = rect_f32(viewport.x0 + ED_PAD, viewport.y0, viewport.x1 - ED_PAD, viewport.y0 + ED_BAR_HEIGHT);
+  RectF32 bottom_rect = rect_f32(viewport.x0 + ED_PAD, viewport.y1 - ED_BAR_HEIGHT, viewport.x1 - ED_PAD, viewport.y1);
+
   TempArena tmp = arena_temp_begin(app->arena);
 
-  ed_choice_ctrl_render(tmp.arena, renderer, font, assets, &app->choice_ctrl);
-  ed_map_ctrl_render(renderer, assets, &app->maps, &app->map_ctrl);
-  ed_resize_ctrl_render(renderer, &app->resize_ctrl);
+  String8 zoom_str = str8_pushf(tmp.arena, "Zoom: %d%%", (S32)(100.f * map_ctrl->scale / ED_SPRITE_SIZE));
+  ed_render_text(renderer, zoom_str, font, 16, top_rect, ED_TextAlign_Right, ED_COLOR_TEXT);
 
-  //
-  // Text and labels
-  //
-
-  V4F32 text_color = v4f32(0.4f,0.4f,0.4f,1.f);
-
-  r_text(renderer, ED_DEFAULT_MAPS_PATH, font, 20, v2f32(16,8), text_color, 0);
-  String8 current_map_idx_str = str8_pushf(tmp.arena, "Current map: %d", app->map_ctrl.current_map_idx);
-  r_text(renderer, current_map_idx_str, font, 14, v2f32(16,32), v4f32_scale(text_color,0.9f), 0);
-
+  String8 mode_str = S8("Paint");
   if (app->choice_ctrl.erase) {
-    r_text(renderer, S8("MODE: ERASE"), font, 20, v2f32(16,640), text_color, 0);
+    mode_str = S8("Erase");
   }
-  else {
-    r_text(renderer, S8("MODE: PAINT"), font, 20, v2f32(16,640), text_color, 0);
+  String8 position_str = S8("-");
+  if (map_ctrl->hovered_tile_idx >= 0) {
+    S32 col = map_ctrl->hovered_tile_idx % (S32)map->width;
+    S32 row = map_ctrl->hovered_tile_idx / (S32)map->width;
+    position_str = str8_pushf(tmp.arena, "%d, %d", col, row);
   }
+  String8 info_str = str8_pushf(tmp.arena, "Map: %d - Mode: %s - Position: %s", map_ctrl->current_map_idx, mode_str.data, position_str.data);
+  ed_render_text(renderer, info_str, font, 16, bottom_rect, ED_TextAlign_Left, ED_COLOR_TEXT);
 
   arena_temp_end(tmp);
+}
+
+static void
+ed_render_bars(AppState *app, R_Context *renderer)
+{
+  R_Font *font = app->font;
+  RectF32 menu_bar = app->layout.menu_bar;
+  RectF32 status_bar = app->layout.status_bar;
+
+  ed_render_rect(renderer, menu_bar, ED_COLOR_BAR, 0, 0);
+  ed_render_rect(renderer, status_bar, ED_COLOR_BAR, 0, 0);
+
+  String8 file_status_str = S8("Saved");
+  String8 status_str = S8("No unsaved changes");
+  if (app->unsaved_changes) {
+    file_status_str = S8("Unsaved");
+    status_str = S8("Unsaved changes");
+  }
+
+  TempArena tmp = arena_temp_begin(app->arena);
+
+  String8 maps_name = ED_DEFAULT_MAPS_NAME;
+  RectF32 menu_text_rect = rect_f32(menu_bar.x0 + ED_PAD, menu_bar.y0, menu_bar.x1 - ED_PAD, menu_bar.y1);
+  String8 file_str = str8_pushf(tmp.arena, "%s - %s", maps_name.data, file_status_str.data);
+  ed_render_text(renderer, file_str, font, 16, menu_text_rect, ED_TextAlign_Right, ED_COLOR_TEXT);
+
+  RectF32 status_text_rect = rect_f32(status_bar.x0 + ED_PAD, status_bar.y0, status_bar.x1 - ED_PAD, status_bar.y1);
+  ed_render_text(renderer, status_str, font, 16, status_text_rect, ED_TextAlign_Left, ED_COLOR_TEXT);
+  String8 mouse_str = str8_pushf(tmp.arena, "Mouse: %d, %d", app->input.mouse.x, app->input.mouse.y);
+  ed_render_text(renderer, mouse_str, font, 16, status_text_rect, ED_TextAlign_Right, ED_COLOR_TEXT);
+
+  arena_temp_end(tmp);
+
+  ed_menu_ctrl_render(renderer, font, &app->menu_ctrl, app->mode);
 }
 
 static void
@@ -205,12 +267,13 @@ ed_render_mode_level_select(AppState *app, R_Context *renderer, G_AssetContext *
   G_TileMap *maps = storage->maps;
 
   F32 scale = 16;
+  RectF32 viewport = app->layout.viewport;
 
   for (S32 map_idx = 0; map_idx < map_count; map_idx += 1) {
     G_TileMap *map = &maps[map_idx];
 
-    F32 x = scale * map->level_select_offset.x;
-    F32 y = scale * map->level_select_offset.y;
+    F32 x = viewport.x0 + scale * map->level_select_offset.x;
+    F32 y = viewport.y0 + scale * map->level_select_offset.y;
     F32 x_center = x + (scale * map->width) * 0.5f;
 
     G_Level *level = &app->levels[map_idx];
@@ -242,39 +305,34 @@ update(AppState *app)
   }
 
   g_get_input(window, input, events);
-  if (g_key_pressed(input, G_Key_F3)) {
-    app->mode = (ED_Mode)!(U32)app->mode;
-    //app->mode = ED_Mode_LevelSelect;
-    G_MapStorage *storage = &app->maps;
-    G_TileMap *maps = storage->maps;;
 
-    // Populate levels
-    S32 map_count = 5; //(S32)storage->count; // @Note: Temporary // @Todo: Need to track actual count
-    for (S32 map_idx = 0; map_idx < map_count; map_idx += 1) {
-      G_TileMap *map = &maps[map_idx];
-      app->levels[map_idx] = g_level_from_tilemap(map);
-      app->levels[map_idx].map = map;
-    }
+  // @Note: The click that closes a menu also counts as being used by the menu
+  B32 menu_open = (app->menu_ctrl.open_menu != ED_Menu_None);
+  ED_Command command = ed_menu_ctrl_update(&app->menu_ctrl, app->mode, app->layout.menu_bar, app->font, input);
+  menu_open = menu_open || (app->menu_ctrl.open_menu != ED_Menu_None);
+
+  ed_run_command(app, command);
+
+  // Layout
+  ED_ChoiceControl *choice_ctrl = &app->choice_ctrl;
+  g_transition_f32_update(&choice_ctrl->visible_width_transition, &choice_ctrl->visible_width, delta_time);
+
+  F32 palette_width = choice_ctrl->visible_width;
+  if (app->mode == ED_Mode_LevelSelect) {
+    palette_width = 0;
   }
+  app->layout = ed_layout_make(os_window_client_rect(window), palette_width);
 
   switch (app->mode) {
     case ED_Mode_Level: {
-      ed_update_mode_level(app, input, delta_time);
+      ed_update_mode_level(app, input, menu_open);
     }break;
     case ED_Mode_LevelSelect: {
-      ed_update_mode_level_select(app, input, delta_time);
+      ed_update_mode_level_select(app, input, menu_open);
     }break;
   }
 
-  // Save changes
-  if (g_key_pressed(input, G_Key_F12)) {
-    g_maps_write(&app->maps, ED_DEFAULT_MAPS_PATH);
-
-    app->save_text_a = 1;
-    g_transition_f32_start(&app->save_text_tr, 1, 0, 0.05f, G_TransitionCurve_QuinticEaseInOut);
-  }
-
-  g_transition_f32_update(&app->save_text_tr, &app->save_text_a, delta_time);
+  app->unsaved_changes = ed_maps_changed(&app->maps, app->saved_maps);
 }
 
 function void
@@ -282,12 +340,12 @@ render(AppState *app)
 {
   OS_Handle window = app->window;
   R_Context *renderer = app->renderer;
-  R_Font *font = app->font;
   G_AssetContext *assets = app->assets;
 
-  r_set_clear_color(v4f32(0.058,0.059,0.057,1));
+  r_set_clear_color(ED_COLOR_VIEWPORT);
   r_set_viewport(os_window_client_rect(window));
   r_begin_frame(renderer);
+  r_begin_frame(app->ui_renderer);
 
   switch (app->mode) {
     case ED_Mode_Level: {
@@ -298,7 +356,7 @@ render(AppState *app)
     }break;
   }
 
-  r_text(renderer, S8("SAVED"), app->font, 32, v2f32(16, 620), v4f32(0.5f,0.6f,0.5f,app->save_text_a), 0);
+  ed_render_bars(app, app->ui_renderer);
 
   // Debug printing
   #if 0
@@ -359,6 +417,7 @@ render(AppState *app)
   #endif
 
   r_flush(renderer);
+  r_flush(app->ui_renderer);
   r_end_frame(renderer);
 }
 
@@ -375,65 +434,36 @@ entry_point(void)
   r_equip_window(app.window);
   app.arena = arena_alloc_default();
   app.renderer = r_context_alloc();
+  app.ui_renderer = r_context_alloc();
   app.font = r_font_ttf_parse_and_bake(app.arena, S8("../data/fonts/Ithaca.ttf"));
   app.assets = g_assets_alloc(S8("../data"));
 
   app.maps = g_maps_read(ED_DEFAULT_MAPS_PATH);
   //app.maps.count = G_MAPS_MAX;
+  app.saved_maps = ArenaPushStruct(app.arena, G_MapStorage);
+  MemoryCopyStruct(app.saved_maps, &app.maps);
+  app.levels = ArenaPushArray(app.arena, G_Level, G_MAPS_MAX);
   app.undo = ed_undo_make();
   G_TileMap *map = ed_map_get(&app.maps, app.map_ctrl.current_map_idx);
 
-  // Initialize map controls
-  {
-    G_TileMap *initial_map = map;
-
-    F32 scale = 64;
-    F32 screen_width  = 1264.f;
-    F32 screen_height = 681.f;
-
-    F32 tile_size = scale;
-    F32 tiles_x = (F32)map->width;
-    F32 tiles_y = (F32)map->height;
-
-    F32 total_width  = tiles_x * tile_size;
-    F32 total_height = tiles_y * tile_size;
-
-    F32 base_x = (screen_width - total_width) * 0.5f;
-    F32 base_y = (screen_height - total_height) * 0.5f;
-
-    // @Note: base position is in pixel coordinates
-    app.map_ctrl.base_x = base_x;
-    app.map_ctrl.base_y = base_y;
-    app.map_ctrl.scale = scale;
-  }
-
   // Initialize choice controls
   {
-    app.choice_ctrl.scale = 60;
-    app.choice_ctrl.base_x = 916;
-    app.choice_ctrl.base_y = 40;
-    app.choice_ctrl.pad_x = 120;
-    app.choice_ctrl.pad_y = 8;
-    app.choice_ctrl.column_size = 4;
+    app.choice_ctrl.cell_size = 84;
+    app.choice_ctrl.cell_pad = 10;
+    app.choice_ctrl.sprite_pad = 10;
+    app.choice_ctrl.columns_count = 3;
+    app.choice_ctrl.visible_width = ED_PALETTE_WIDTH;
   }
 
-  // Initialize resize controls
+  app.layout = ed_layout_make(os_window_client_rect(app.window), app.choice_ctrl.visible_width);
+
+  // Initialize map controls
   {
-    app.resize_ctrl.base_x = 1060;
-    app.resize_ctrl.base_y = 540;
-    app.resize_ctrl.square_size = 50;
-    app.resize_ctrl.mode = ED_ResizeMode_Append;
+    app.map_ctrl.scale = 64;
+    ed_map_ctrl_center(&app.map_ctrl, map, app.layout.viewport);
   }
 
   app.mode = ED_Mode_Level;
-
-  #if 0
-  app.maps.maps[0].level_select_offset = v2f32(20, 20);
-  app.maps.maps[1].level_select_offset = v2f32(30, 30);
-  app.maps.maps[2].level_select_offset = v2f32(40, 40);
-  g_maps_write(&app.maps, ED_DEFAULT_MAPS_PATH);
-  os_exit_process(0);
-  #endif
 
   while (!app.quit) {
     update(&app);
@@ -442,6 +472,7 @@ entry_point(void)
 
   ed_undo_release(&app.undo);
   g_assets_release(app.assets);
+  r_context_release(app.ui_renderer);
   r_context_release(app.renderer);
   arena_release(app.arena);
   os_window_close(app.window);

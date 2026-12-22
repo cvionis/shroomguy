@@ -244,6 +244,7 @@ os_gfx_init(void)
   window_class.style         = CS_HREDRAW | CS_VREDRAW;
   window_class.lpfnWndProc   = os_win32_window_proc;
   window_class.hInstance     = os_win32_state.hinstance;
+  window_class.hIcon         = LoadIcon(os_win32_state.hinstance, MAKEINTRESOURCE(1)); // Icon with ID 1 in the program's .rc file
   window_class.lpszClassName = OS_GFX_WIN32_WINCLASS_NAME;
   RegisterClass(&window_class);
 

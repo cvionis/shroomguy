@@ -1846,9 +1846,12 @@ g_maps_read(String8 path)
   return result;
 }
 
-function void
+// Returns whether everything was written successfully
+function B32
 g_maps_write(G_MapStorage *maps, String8 path)
 {
+  B32 result = 0;
+
   FILE *f = fopen((char *)path.data, "wb");
   if (f) {
     U32 last_played_map_idx = maps->last_played_map_idx;
@@ -1872,8 +1875,13 @@ g_maps_write(G_MapStorage *maps, String8 path)
       fwrite(map->tokens, tokens_size, 1, f);
     }
 
-    fclose(f);
+    result = !ferror(f);
+    if (fclose(f) != 0) {
+      result = 0;
+    }
   }
+
+  return result;
 }
 
 function G_TileMap

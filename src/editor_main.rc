@@ -1,0 +1,2 @@
+// Explorer uses the icon with the lowest ID as the icon of the executable
+1 ICON "../data/icons/editor.ico"
