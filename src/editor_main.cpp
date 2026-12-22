@@ -94,6 +94,7 @@ ed_update_mode_level(AppState *app, G_Input *input, F32 delta_time)
 
   if (g_key_pressed(input, G_Key_Z)) {
     ed_undo_pop(&app->undo, map);
+    map_ctrl->painting = 0;
   }
 
   //

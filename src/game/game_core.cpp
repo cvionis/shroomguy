@@ -2,17 +2,6 @@
 // Input
 //
 
-struct G_CrushTarget {
-  G_Entity *entity;
-  U32 ent_idx;
-  U32 dst_idx;
-  G_TileToken src_tile;
-  G_TileToken ent_tile;
-  G_TileToken dst_tile;
-};
-
-global G_CrushTarget g_target = {};
-
 function void
 g_get_input(OS_Handle window, G_Input *input, OS_EventList *events)
 {
@@ -291,12 +280,17 @@ function void
 g_undo_clear(G_UndoContext *undo)
 {
   arena_clear(undo->arena);
+  undo->first = 0;
+  undo->last = 0;
+  undo->free = 0;
   undo->count = 0;
 }
 
 function void
-g_undo_push(G_UndoContext *undo, G_TileMap *map, G_ResourceState *rsrc)
+g_undo_push(G_UndoContext *undo, G_Level *level, G_ResourceState *rsrc)
 {
+  G_TileMap *map = level->map;
+
   G_UndoNode *n = undo->free;
   SLLStackPopN(undo->free, free_next);
   if (!n) {
@@ -305,41 +299,55 @@ g_undo_push(G_UndoContext *undo, G_TileMap *map, G_ResourceState *rsrc)
 
   U32 tiles_size = map->width * map->height * sizeof(G_TileToken);
   MemoryCopy(n->tokens, map->tokens, tiles_size);
+  MemoryCopyStruct(&n->level, level);
   MemoryCopyStruct(&n->rsrc, rsrc);
 
   SLLQueuePushFrontN(undo->first, undo->last, n, stack_next);
   undo->count += 1;
 }
 
+// Removes the most recent undo state without restoring it
 function void
-g_undo_pop(G_UndoContext *undo, G_TileMap *map, G_ResourceState *rsrc)
+g_undo_discard(G_UndoContext *undo)
 {
   G_UndoNode *n = undo->first;
   if (n) {
-    if (map) {
-      U32 tiles_size = map->width * map->height * sizeof(G_TileToken);
-      MemoryCopy(map->tokens, n->tokens, tiles_size);
-      MemoryCopyStruct(rsrc, &n->rsrc);
+    SLLQueuePopN(undo->first, undo->last, stack_next);
+    SLLStackPushN(undo->free, n, free_next);
+    undo->count -= 1;
+  }
+}
 
-      SLLQueuePopN(undo->first, undo->last, stack_next);
-      SLLStackPushN(undo->free, n, free_next);
-      undo->count -= 1;
-    }
+// @Note: The undo context must be cleared whenever the level's map changes, since
+// the saved level points to the map that was active when it was pushed.
+function void
+g_undo_restore(G_UndoNode *n, G_Level *level, G_ResourceState *rsrc)
+{
+  G_TileMap *map = level->map;
+
+  U32 tiles_size = map->width * map->height * sizeof(G_TileToken);
+  MemoryCopy(map->tokens, n->tokens, tiles_size);
+  MemoryCopyStruct(level, &n->level);
+  MemoryCopyStruct(rsrc, &n->rsrc);
+}
+
+function void
+g_undo_pop(G_UndoContext *undo, G_Level *level, G_ResourceState *rsrc)
+{
+  G_UndoNode *n = undo->first;
+  if (n) {
+    g_undo_restore(n, level, rsrc);
+    g_undo_discard(undo);
   }
 }
 
 function void
-g_undo_restart(G_UndoContext *undo, G_TileMap *map, G_ResourceState *rsrc)
+g_undo_restart(G_UndoContext *undo, G_Level *level, G_ResourceState *rsrc)
 {
   G_UndoNode *n = undo->last;
   if (n) {
-    if (map) {
-      U32 tiles_size = map->width * map->height * sizeof(G_TileToken);
-      MemoryCopy(map->tokens, n->tokens, tiles_size);
-      MemoryCopyStruct(rsrc, &n->rsrc);
-
-      undo->count = 0;
-    }
+    g_undo_restore(n, level, rsrc);
+    g_undo_clear(undo);
   }
 }
 
@@ -552,7 +560,6 @@ g_ladders_from_tilemap(G_Entity *ladders, G_TileMap *map)
 }
 
 // @Todo: Is there a good reason we don't set the level's 'map' member in here
-// @Todo: Can probably merge this with g_level_refresh_entities()
 function G_Level
 g_level_from_tilemap(G_TileMap *map)
 {
@@ -773,8 +780,8 @@ g_entity_crush(G_Entity *entity, G_Level *level)
       // the crushing entity is visually overlapped with the crushed item before
       // making any changes.
       if (crushed_entity) {
-        g_target.entity = crushed_entity;
-        g_target.entity->tilemap_idx = dst_idx;
+        level->crush_target.entity = crushed_entity;
+        level->crush_target.entity->tilemap_idx = dst_idx;
       }
 
       map->tokens[ent_idx] = src_tile;
@@ -1036,23 +1043,6 @@ g_entity_mine(G_Entity *entity, G_Level *level, G_ResourceContext *rsrc, S32 dx,
 // Levels
 //
 
-function void
-g_level_refresh_entities(G_Level *level)
-{
-  G_TileMap *map = level->map;
-
-  level->player = g_player_from_tilemap(map);
-  level->ground_enemies_count = g_ground_enemies_from_tilemap(level->ground_enemies, map);
-  level->air_enemies_count = g_air_enemies_from_tilemap(level->air_enemies, map);
-  level->rsrc_tiles_count = g_rsrc_tiles_from_tilemap(level->rsrc_tiles, map);
-
-  G_LevelBoulderInfo boulders = g_boulders_from_tilemap(level->small_boulders, level->large_boulders, map);
-  level->small_boulders_count = boulders.small_count;
-  level->large_boulders_count = boulders.large_count;
-
-  level->ladders_count = g_ladders_from_tilemap(level->ladders, map);
-}
-
 function G_LevelSimResult
 g_simulate_level(G_Level *level, G_UndoContext *undo, G_Input *input, G_ResourceContext *rsrc, F32 delta_time)
 {
@@ -1074,21 +1064,20 @@ g_simulate_level(G_Level *level, G_UndoContext *undo, G_Input *input, G_Resource
   G_TileMap *map = level->map;
   G_Entity *player = &level->player;
 
-  static B32 landed_on_lava = 0;
   G_EntityGravityResult gravity = g_entity_apply_gravity(player, level);
   if (gravity.landed_on_token & G_TileToken_Lava) {
     g_entity_sink(player, level);
-    landed_on_lava = 1;
+    level->landed_on_lava = 1;
   }
   B32 movement_done = g_transition_v2f32_update(&player->move, &player->pos, delta_time);
 
   // Death by lava! AAAA!
-  if (landed_on_lava && movement_done) {
+  if (level->landed_on_lava && movement_done) {
     B32 player_on_last_row = (player->pos.y >= level->map->height-1);
     if (player_on_last_row) {
       player->health = 0;
       result.lost = 1;
-      landed_on_lava = 0;
+      level->landed_on_lava = 0;
     }
   }
 
@@ -1129,8 +1118,6 @@ g_simulate_level(G_Level *level, G_UndoContext *undo, G_Input *input, G_Resource
   }
 
   // Large boulders
-  static B32 should_crush = 0;
-
   U32 large_boulders_count = level->large_boulders_count;
   G_Entity *large_boulders = level->large_boulders;
   for (U32 boulder_idx = 0; boulder_idx < large_boulders_count; boulder_idx += 1) {
@@ -1141,7 +1128,7 @@ g_simulate_level(G_Level *level, G_UndoContext *undo, G_Input *input, G_Resource
     }
     else {
       if (gravity.drop_count >= 1) {
-        should_crush = 1;
+        level->should_crush = 1;
       }
     }
     // Prevent the player from moving when a boulder is falling/crushing.
@@ -1153,24 +1140,24 @@ g_simulate_level(G_Level *level, G_UndoContext *undo, G_Input *input, G_Resource
     // Finish crushing tile if the boulder has partially begun to visually overlap it.
     B32 movement_halfway_done = (boulder->move.t >= 0.5f);
     if (movement_halfway_done) {
-      map->tokens[g_target.ent_idx] = g_target.src_tile;
-      map->tokens[g_target.dst_idx] = g_target.ent_tile;
-      boulder->tilemap_idx = g_target.dst_idx;
-      MemoryZeroStruct(&g_target);
+      map->tokens[level->crush_target.ent_idx] = level->crush_target.src_tile;
+      map->tokens[level->crush_target.dst_idx] = level->crush_target.ent_tile;
+      boulder->tilemap_idx = level->crush_target.dst_idx;
+      MemoryZeroStruct(&level->crush_target);
     }
 #endif
 
     // Finish crushing entity if the boulder has completely visually overlapped it.
     B32 movement_done = g_transition_v2f32_update(&boulder->move, &boulder->pos, delta_time);
     if (movement_done) {
-      if (g_target.entity) {
-        g_target.entity->health = 0;
+      if (level->crush_target.entity) {
+        level->crush_target.entity->health = 0;
       }
-      MemoryZeroStruct(&g_target);
+      MemoryZeroStruct(&level->crush_target);
     }
 
     // Initiate another crush transaction
-    if (movement_done && should_crush) {
+    if (movement_done && level->should_crush) {
       G_EntityCrushResult crush_result = g_entity_crush(boulder, level);
       G_TileToken crushed = crush_result.crushed_token;
       B32 did_crush_ore =
@@ -1180,7 +1167,7 @@ g_simulate_level(G_Level *level, G_UndoContext *undo, G_Input *input, G_Resource
       if (did_crush_ore) {
         g_rsrc_change(rsrc, 0, 1);
       }
-      should_crush = 0;
+      level->should_crush = 0;
     }
 
     B32 boulder_at_player =
@@ -1253,15 +1240,13 @@ g_simulate_level(G_Level *level, G_UndoContext *undo, G_Input *input, G_Resource
   {
     G_TileToken *tile_at_player = &level->map->tokens[player->tilemap_idx];
     if (!(*tile_at_player & G_TileToken_Ladder) && !(*tile_at_player & G_TileToken_Exit)) {
-      g_undo_push(undo, map, &rsrc->state);
+      g_undo_push(undo, level, &rsrc->state);
       *tile_at_player = (G_TileToken)((U32)*tile_at_player | (U32)G_TileToken_Ladder);
       g_rsrc_change(rsrc, -1, 0);
     }
   }
   // Moving/mining/attacking
   if (dx || dy) {
-    g_undo_push(undo, map, &rsrc->state);
-
     G_HorizontalDirection direction = player->direction;
     if (dx > 0) {
       direction = G_HorizontalDirection_Right;
@@ -1273,7 +1258,10 @@ g_simulate_level(G_Level *level, G_UndoContext *undo, G_Input *input, G_Resource
     player->direction = direction;
 
     G_EntityMoveTransition tr = { 6.26f, G_TransitionCurve_ExponentialEaseIn };
-    if (should_move) {
+    if (should_move && !player->move.active) {
+      S32 prev_rsrc_count = g_rsrc_get_rsrc_count(rsrc);
+      g_undo_push(undo, level, &rsrc->state);
+
       G_EntityMoveResult move_result = g_entity_move(player, level, dx, dy, tr);
       if (move_result.exit_attempted) {
         if (rsrc->state.ores_count == rsrc->ores_max) {
@@ -1292,6 +1280,13 @@ g_simulate_level(G_Level *level, G_UndoContext *undo, G_Input *input, G_Resource
         if (!(a || b || c || d)) {
           g_entity_move(player, level, dx, dy, tr);
         }
+      }
+
+      // Don't keep an undo state for an action that did nothing. Hitting an enemy
+      // without killing it isn't considered mining, but it still costs a resource.
+      B32 rsrc_changed = (g_rsrc_get_rsrc_count(rsrc) != prev_rsrc_count);
+      if (!move_result.moved && !mine_result.mined && !rsrc_changed) {
+        g_undo_discard(undo);
       }
     }
   }

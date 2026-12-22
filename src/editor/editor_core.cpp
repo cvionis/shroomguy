@@ -23,6 +23,9 @@ function void
 ed_undo_clear(ED_UndoContext *undo)
 {
   arena_clear(undo->arena);
+  undo->first = 0;
+  undo->last = 0;
+  undo->free = 0;
   undo->count = 0;
 }
 
@@ -50,10 +53,11 @@ ed_undo_pop(ED_UndoContext *undo, G_TileMap *map)
   ED_UndoNode *n = undo->first;
   if (n) {
     if (map) {
-      U32 tiles_size = map->width * map->height * sizeof(G_TileToken);
-      MemoryCopy(map->tokens, n->tokens, tiles_size);
       map->width = n->width;
       map->height = n->height;
+
+      U32 tiles_size = map->width * map->height * sizeof(G_TileToken);
+      MemoryCopy(map->tokens, n->tokens, tiles_size);
 
       SLLQueuePopN(undo->first, undo->last, stack_next);
       SLLStackPushN(undo->free, n, free_next);
@@ -458,7 +462,7 @@ ed_resize_ctrl_update(ED_ResizeControl *ctrl, ED_MapControl *map_ctrl, G_MapStor
   Arena *scratch = arena_get_scratch(0,0);
 
   ctrl->hovered_direction = hovered_direction;
-  if (g_mouse_pressed(input, G_MouseButton_Left)) {
+  if (g_mouse_pressed(input, G_MouseButton_Left) && hovered_direction != ED_ResizeDirection_None) {
     G_TileMap *map = ed_map_get(maps, map_ctrl->current_map_idx);
     ed_undo_push(undo, map);
 
@@ -588,6 +592,8 @@ ed_map_ctrl_update(ED_MapControl *ctrl, ED_ChoiceControl *choice_ctrl, G_MapStor
 
   // Map selection
 
+  S32 prev_map_idx = ctrl->current_map_idx;
+
   if (g_key_pressed(input, G_Key_Right)) {
     ctrl->current_map_idx += 1;
     ctrl->current_map_idx = Min(ctrl->current_map_idx, G_MAPS_MAX-1);
@@ -595,6 +601,12 @@ ed_map_ctrl_update(ED_MapControl *ctrl, ED_ChoiceControl *choice_ctrl, G_MapStor
   if (g_key_pressed(input, G_Key_Left)) {
     ctrl->current_map_idx -= 1;
     ctrl->current_map_idx = Max(ctrl->current_map_idx, 0);
+  }
+
+  // Undo states don't store which map they belong to
+  if (ctrl->current_map_idx != prev_map_idx) {
+    ed_undo_clear(undo);
+    ctrl->painting = 0;
   }
 
   G_TileMap *map = ed_map_get(maps, ctrl->current_map_idx);
@@ -631,16 +643,16 @@ ed_map_ctrl_update(ED_MapControl *ctrl, ED_ChoiceControl *choice_ctrl, G_MapStor
 
   // Tile selection in map
 
+  ctrl->hovered_tile_idx = -1;
+  ctrl->selected_tile_idx = -1;
+
   // @Todo: Pass map storage instead
   S32 tiles_count = map->width * map->height;
   F32 scale = ctrl->scale;
   F32 base_x = ctrl->base_x;
   F32 base_y = ctrl->base_y;
+  S32 hovered_tile_idx = ctrl->hovered_tile_idx;
 
-  ctrl->hovered_tile_idx = -1;
-  ctrl->selected_tile_idx = -1;
-
-  S32 hovered_tile_idx = -1;
   for (S32 tile_idx = 0; tile_idx < tiles_count; tile_idx += 1) {
     F32 col = tile_idx % map->width;
     F32 row = tile_idx / map->width;
@@ -664,10 +676,12 @@ ed_map_ctrl_update(ED_MapControl *ctrl, ED_ChoiceControl *choice_ctrl, G_MapStor
     }
   }
 
+  if (!g_mouse_down(input, G_MouseButton_Left)) {
+    ctrl->painting = 0;
+  }
+
   B32 selection_valid = (ctrl->selected_tile_idx >= 0 && choice_ctrl->selected_choice_idx >= 0);
   if (selection_valid) {
-    ed_undo_push(undo, map);
-
     ED_ChoiceEntry *choice = &ed_choice_table[choice_ctrl->selected_choice_idx];
     if (choice->token & G_TileToken_Player) {
       choice->token = (G_TileToken)((U32)choice->token | (U32)G_TileToken_Exit);
@@ -677,7 +691,16 @@ ed_map_ctrl_update(ED_MapControl *ctrl, ED_ChoiceControl *choice_ctrl, G_MapStor
     if (choice_ctrl->erase) {
       painted_token = G_TileToken_Empty;
     }
-    map->tokens[ctrl->selected_tile_idx] = painted_token;
+
+    // Push a single undo state per brush stroke, before its first change
+    G_TileToken *token = &map->tokens[ctrl->selected_tile_idx];
+    if (*token != painted_token) {
+      if (!ctrl->painting) {
+        ed_undo_push(undo, map);
+        ctrl->painting = 1;
+      }
+      *token = painted_token;
+    }
     // @Resume: have to click twice to erase first time only when hovering over the same tile you just painted. hovered_tile_idx is the problem.
   }
 

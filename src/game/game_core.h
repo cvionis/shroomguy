@@ -200,6 +200,15 @@ struct G_EntityCrushResult {
   G_TileToken crushed_token;
 };
 
+struct G_CrushTarget {
+  G_Entity *entity;
+  U32 ent_idx;
+  U32 dst_idx;
+  G_TileToken src_tile;
+  G_TileToken ent_tile;
+  G_TileToken dst_tile;
+};
+
 struct G_EntityMoveTransition {
   F32 speed;
   G_TransitionCurve curve;
@@ -231,6 +240,11 @@ struct G_Level {
 
   U32 ladders_count;
   G_Entity ladders[G_LEVEL_LADDERS_MAX];
+
+  // Simulation state that persists between updates
+  B32 landed_on_lava;
+  B32 should_crush;
+  G_CrushTarget crush_target; // @Note: 'entity' points to an entity in this level
 };
 
 struct G_LevelSimResult {
@@ -267,6 +281,7 @@ struct G_UndoNode {
   G_UndoNode *free_next;
 
   G_TileToken tokens[G_TILEMAP_TOKENS_MAX];
+  G_Level level;
   G_ResourceState rsrc;
 };
 
@@ -339,9 +354,11 @@ function void g_rsrc_change(G_ResourceContext *ctx, S32 rsrc_delta, S32 ores_del
 function G_UndoContext g_undo_make(void);
 function void g_undo_release(G_UndoContext *undo);
 function void g_undo_clear(G_UndoContext *undo);
-function void g_undo_push(G_UndoContext *undo, G_TileMap *map, G_ResourceState *rsrc);
-function void g_undo_pop(G_UndoContext *undo, G_TileMap *map, G_ResourceState *rsrc);
-function void g_undo_restart(G_UndoContext *undo, G_TileMap *map, G_ResourceState *rsrc);
+function void g_undo_push(G_UndoContext *undo, G_Level *level, G_ResourceState *rsrc);
+function void g_undo_discard(G_UndoContext *undo);
+function void g_undo_restore(G_UndoNode *n, G_Level *level, G_ResourceState *rsrc);
+function void g_undo_pop(G_UndoContext *undo, G_Level *level, G_ResourceState *rsrc);
+function void g_undo_restart(G_UndoContext *undo, G_Level *level, G_ResourceState *rsrc);
 
 // Tilemaps
 // @Todo: the entity X from tilemap be condensed into a single function

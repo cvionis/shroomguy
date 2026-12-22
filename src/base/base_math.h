@@ -60,7 +60,7 @@ global F64 E_F64 = 2.71828182846;
 
 #define sinf32(x)      sinf((x))
 #define cosf32(x)      cosf((x))
-#define tanf32(x)      atanf((x))
+#define tanf32(x)      tanf((x))
 #define asinf32(x)     asinf((x))
 #define acosf32(x)     acosf((x))
 #define atanf32(x)     atanf((x))
@@ -76,7 +76,7 @@ global F64 E_F64 = 2.71828182846;
 function F32 lerpf32(F32 a, F32 b, F32 t);
 
 //
-// Easing functions 
+// Easing functions
 //
 
 function F32 ease_quintic_inout(F32 t);
@@ -167,14 +167,14 @@ function V2S32 v2s32_scale(V2S32 v, S32 s);
 // Three-dimensional vectors
 //
 
-// V3F32 
+// V3F32
 
 union V3F32 {
   struct { F32 x, y, z; };
   struct { F32 r, g, b; };
   F32 elements[3];
   F32 e[3];
-}; 
+};
 
 function V3F32 v3f32(F32 x, F32 y, F32 z);
 function V3F32 v3f32_add(V3F32 a, V3F32 b);
@@ -196,7 +196,7 @@ union V3U32 {
   struct { U32 r, g, b; };
   U32 elements[3];
   U32 e[3];
-}; 
+};
 
 function V3U32 v3u32(U32 x, U32 y, U32 z);
 function V3U32 v3u32_add(V3U32 a, V3U32 b);
@@ -212,7 +212,7 @@ union V3S32 {
   struct { S32 r, g, b; };
   S32 elements[3];
   S32 e[3];
-}; 
+};
 
 function V3S32 v3s32(S32 x, S32 y, S32 z);
 function V3S32 v3s32_add(V3S32 a, V3S32 b);
@@ -248,7 +248,7 @@ function F32 v4f32_length(V4F32 v);
 // 4x4 Matrices
 //
 
-// NOTE: Matrices are stored row-major 
+// NOTE: Matrices are stored row-major
 union Mat4x4 {
   struct {
     F32 m00, m01, m02, m03,
@@ -256,10 +256,10 @@ union Mat4x4 {
     m20, m21, m22, m23,
     m30, m31, m32, m33;
   };
-  struct { 
-    V4F32 r0, r1, r2, r3; 
+  struct {
+    V4F32 r0, r1, r2, r3;
   };
-  
+
   F32 f[16];
   F32 elements[4][4];
   F32 e[4][4];
@@ -291,7 +291,7 @@ function V3F32 unproject(V3F32 scrn, V4F32 viewport, Mat4x4 *modelview, Mat4x4 *
 
 union Quat {
   struct { F32  x, y, z, w; };
-  struct { V3F32 v; F32 s; }; 
+  struct { V3F32 v; F32 s; };
   F32 elements[4];
   F32 e[4];
 };
@@ -300,7 +300,7 @@ function Quat quat_from_f32(F32 x, F32 y, F32 z, F32 w);
 function Quat quat_from_v3f32_f32(V3F32 v, F32 s);
 function Quat quat_from_v4f32(V4F32 v);
 function Quat quat_from_axis_angle(V3F32 axis, F32 angle);
-function Quat quat_from_m4x4(Mat4x4 *m); 
+function Quat quat_from_m4x4(Mat4x4 *m);
 
 function Quat quat_identity(void);
 function Quat quat_conjugate(Quat q);
@@ -319,7 +319,7 @@ function F32 quat_norm(Quat q);
 function F32 quat_dot(Quat a, Quat b);
 
 function F32 angle_from_quat(Quat q);
-function V3F32 axis_from_quat(Quat q); 
+function V3F32 axis_from_quat(Quat q);
 function Mat4x4 m4x4_from_quat(Quat q);
 
 function V3F32 quat_rotate_v3f32(Quat q, V3F32 v);
@@ -363,7 +363,7 @@ union RectF32 {
 function RectF32 rect_f32(F32 x0, F32 y0, F32 x1, F32 y1);
 function V2F32   rect_f32_dim(RectF32 rect);
 
-// RectU32 
+// RectU32
 
 union RectU32 {
   struct {

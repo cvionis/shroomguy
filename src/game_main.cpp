@@ -118,22 +118,20 @@ update(F32 delta_time)
   }
 
   if (g_key_pressed(&game.input, G_Key_Z)) {
-    G_TileMap *map = game.level.map;
-    g_undo_pop(&game.undo, map, &game.rsrc.state);
-
-    g_level_refresh_entities(&game.level);
+    g_undo_pop(&game.undo, &game.level, &game.rsrc.state);
 
     game.lost = 0;
+    game.level_finished = 0;
     game.blackout_state.v = 1.f;
+    game.blackout_state.tr.active = 0;
   }
   else if (g_key_pressed(&game.input, G_Key_R)) {
-    G_TileMap *map = game.level.map;
-    g_undo_restart(&game.undo, map, &game.rsrc.state);
-
-    g_level_refresh_entities(&game.level);
+    g_undo_restart(&game.undo, &game.level, &game.rsrc.state);
 
     game.lost = 0;
+    game.level_finished = 0;
     game.blackout_state.v = 1.f;
+    game.blackout_state.tr.active = 0;
   }
 
   if (!game.lost) {

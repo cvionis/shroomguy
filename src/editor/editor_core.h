@@ -96,6 +96,8 @@ struct ED_MapControl {
   S32 hovered_tile_idx = -1;
   S32 selected_tile_idx = -1;
 
+  B32 painting; // Set once the current brush stroke has changed a tile
+
   B32 dragging;
   V2F32 drag_mouse_start;
   V2F32 drag_offset_start; // Level pos on screen
